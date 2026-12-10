@@ -22,6 +22,7 @@ class SmoothZoom(
     private var target = 1f
     private var lastFrameNs = 0L
     private var running = false
+    private var onArrived: (() -> Unit)? = null
 
     /** Hitrost v podvojitvah zooma na sekundo (npr. 0.5 = 1x→2x v 2 s). */
     var doublingsPerSecond = 0.6f
@@ -33,9 +34,15 @@ class SmoothZoom(
         target = target.coerceIn(min, max)
     }
 
-    /** Počasen, zvezen premik do vrednosti (gumbi 0,5x / 1x / 2x ...). */
-    fun animateTo(value: Float) {
+    /** Počasen, zvezen premik do vrednosti (gumba 1x / 5x). [arrived] se pokliče ob prihodu. */
+    fun animateTo(value: Float, arrived: (() -> Unit)? = null) {
         target = value.coerceIn(min, max)
+        onArrived = arrived
+        if (abs(ln(target.toDouble()) - ln(current.toDouble())) < 1e-4) {
+            onArrived = null
+            arrived?.invoke()
+            return
+        }
         if (!running) {
             running = true
             lastFrameNs = 0L
@@ -45,6 +52,7 @@ class SmoothZoom(
 
     /** Takojšnja nastavitev (ščip z dvema prstoma) – prekine animacijo. */
     fun setImmediate(value: Float) {
+        if (running) stop()
         val v = value.coerceIn(min, max)
         target = v
         current = v
@@ -53,6 +61,7 @@ class SmoothZoom(
     }
 
     fun stop() {
+        onArrived = null
         target = current
         running = false
         Choreographer.getInstance().removeFrameCallback(this)
@@ -81,6 +90,9 @@ class SmoothZoom(
         if (abs(tgt - next) < 1e-4) {
             current = target
             running = false
+            val cb = onArrived
+            onArrived = null
+            cb?.invoke()
         } else {
             Choreographer.getInstance().postFrameCallback(this)
         }

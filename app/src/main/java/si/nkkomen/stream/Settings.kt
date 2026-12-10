@@ -34,6 +34,23 @@ class Settings(context: Context) {
         get() = p.getInt("fps", 30)
         set(v) = p.edit().putInt("fps", v).apply()
 
+    /** Občutljivost kolesa za zoom, 0–100 (več = hitrejši zoom na isti poteg). */
+    var wheelSensitivity: Int
+        get() = p.getInt("wheelSens", 50)
+        set(v) = p.edit().putInt("wheelSens", v).apply()
+
+    /** Koliko dp potega kolesa podvoji zoom (100 dp pri največji, 500 dp pri najmanjši občutljivosti). */
+    val wheelDpPerDoubling: Float get() = 500f - wheelSensitivity.coerceIn(0, 100) * 4f
+
+    var showDiagnostics: Boolean
+        get() = p.getBoolean("diag", true)
+        set(v) = p.edit().putBoolean("diag", v).apply()
+
+    /** Opažena (naučena) točka preklopa na telefoto; 0 = še ni znana. */
+    var teleSwitchRatio: Float
+        get() = p.getFloat("teleSwitch", 0f)
+        set(v) = p.edit().putFloat("teleSwitch", v).apply()
+
     val quality: Quality get() = QUALITIES[qualityIndex.coerceIn(0, QUALITIES.lastIndex)]
 
     val url: String get() = if (streamKey.isBlank()) server else "$server/$streamKey"
