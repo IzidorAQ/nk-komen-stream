@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000">
+
+    <com.pedro.library.view.OpenGlView
+        android:id="@+id/surfaceView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Status zgoraj levo -->
+    <TextView
+        android:id="@+id/txtStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_margin="12dp"
+        android:background="@drawable/panel"
+        android:padding="8dp"
+        android:text="Pripravljen"
+        android:textColor="#FFF"
+        android:textSize="15sp" />
+
+    <!-- Trenutni zoom zgoraj na sredini -->
+    <TextView
+        android:id="@+id/txtZoom"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_margin="12dp"
+        android:background="@drawable/panel"
+        android:padding="8dp"
+        android:text="1.0x"
+        android:textColor="#FFC107"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <!-- Nastavitve zgoraj desno -->
+    <Button
+        android:id="@+id/btnSettings"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_margin="8dp"
+        android:text="Nastavitve" />
+
+    <!-- Zoom gumbi desno -->
+    <LinearLayout
+        android:id="@+id/zoomBar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end|center_vertical"
+        android:layout_marginEnd="12dp"
+        android:orientation="vertical" />
+
+    <!-- Spodaj: hitrost zooma + START -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="12dp"
+        android:background="@drawable/panel"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="6dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Hitrost zooma "
+            android:textColor="#FFF" />
+
+        <SeekBar
+            android:id="@+id/seekZoomSpeed"
+            android:layout_width="160dp"
+            android:layout_height="wrap_content"
+            android:max="100"
+            android:progress="40" />
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/btnStream"
+        android:layout_width="160dp"
+        android:layout_height="64dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="12dp"
+        android:backgroundTint="#2E7D32"
+        android:text="ZAČNI PRENOS"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+</FrameLayout>
