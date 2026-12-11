@@ -106,18 +106,26 @@ class CameraControl(context: Context, private val camera: Camera2Base) {
 
         val ch = manager.getCameraCharacteristics(id)
         zoomRange = ch.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE) ?: Range(1f, 1f)
-        val logicalFov = fovFactor(ch) ?: return
+        // Logična kamera ima lahko več goriščnic (vse leče), zato je NE uporabimo kot referenco 1x.
+        // 1x = glavna leča = fizična kamera z največjim senzorjem.
+        class Raw(val id: String, val focal: Float, val fov: Float, val area: Float, val minDiopter: Float)
+        val raws = ArrayList<Raw>()
         for (pid in ch.physicalCameraIds) {
             val pch = runCatching { manager.getCameraCharacteristics(pid) }.getOrNull() ?: continue
             logCamera(pid, "  (fizična od $id) ")
             val f = pch.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull() ?: continue
             val pf = fovFactor(pch) ?: continue
-            val minDiopter = pch.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
-            physical[pid] = PhysicalInfo(
-                id = pid,
-                focalMm = f,
-                fovRatio = logicalFov / pf,
-                minFocusDistanceM = if (minDiopter > 0f) 1f / minDiopter else Float.POSITIVE_INFINITY,
+            val size = pch.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE) ?: continue
+            raws += Raw(pid, f, pf, size.width * size.height,
+                pch.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f)
+        }
+        val ref = raws.maxByOrNull { it.area }?.fov ?: fovFactor(ch) ?: return
+        for (r in raws) {
+            physical[r.id] = PhysicalInfo(
+                id = r.id,
+                focalMm = r.focal,
+                fovRatio = ref / r.fov,
+                minFocusDistanceM = if (r.minDiopter > 0f) 1f / r.minDiopter else Float.POSITIVE_INFINITY,
             )
         }
         // Razvrsti leče po kotu: najožja = TELE, najbližje 1x = GLAVNA, < 0,8x = ŠIROKA

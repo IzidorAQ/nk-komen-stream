@@ -46,10 +46,10 @@ class Settings(context: Context) {
         get() = p.getBoolean("diag", true)
         set(v) = p.edit().putBoolean("diag", v).apply()
 
-    /** Opažena (naučena) točka preklopa na telefoto; 0 = še ni znana. */
-    var teleSwitchRatio: Float
-        get() = p.getFloat("teleSwitch", 0f)
-        set(v) = p.edit().putFloat("teleSwitch", v).apply()
+    init {
+        // Opuščeno: "naučena" točka telefota (bila je napačna pri hitrem zumiranju)
+        if (p.contains("teleSwitch")) p.edit().remove("teleSwitch").apply()
+    }
 
     val quality: Quality get() = QUALITIES[qualityIndex.coerceIn(0, QUALITIES.lastIndex)]
 

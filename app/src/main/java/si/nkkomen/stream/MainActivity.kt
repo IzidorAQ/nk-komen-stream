@@ -63,6 +63,8 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     /** Ali gumb 5x išče točko preklopa na telefoto (prvič, ko še ni naučena). */
     private var teleSearch = false
     private var teleSearchLimit = 0f
+    /** Zadnji opažen preklop leče (za diagnostiko), npr. "GLAVNA→TELE pri 4,92x ↑". */
+    private var lastSwitchText: String? = null
     private var lastAppliedZoom = 1f
     private var zoomingIn = false
     private var wheelAtLimit = false
@@ -195,18 +197,8 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         if (cam.ensureAttached()) cam.setZoom(level) else runCatching { camera.setZoom(level) }
     }
 
-    /** Cilj gumba 5x: naučena točka preklopa, sicer izračunana iz goriščnic. */
-    private fun teleTarget(): Float {
-        val native = cam.teleNativeRatio
-        val learned = settings.teleSwitchRatio
-        val t = when {
-            learned > 0f && native != null -> maxOf(learned, native * 0.98f)
-            learned > 0f -> learned
-            native != null -> native
-            else -> 5f
-        }
-        return t.coerceIn(zoom.min, zoom.max)
-    }
+    /** Cilj gumba 5x: točka, kjer telefoto snema brez digitalnega zooma (iz goriščnic). */
+    private fun teleTarget(): Float = (cam.teleNativeRatio ?: 5f).coerceIn(zoom.min, zoom.max)
 
     private fun activeLens(): CameraControl.Lens = cam.lensOf(cam.state?.activePhysicalId)
 
@@ -232,7 +224,8 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
                 // Telefoto se še ni vklopil: počasi zumiraj naprej, dokler ga kamera ne izbere
                 teleSearch = true
                 teleSearchLimit = (cam.teleNativeRatio!! * 1.15f).coerceAtMost(zoom.max)
-                main.postDelayed(teleSearchStep, 250)
+                // Kamera včasih preklopi z zamikom (telefoto se mora "ogreti") – najprej počakaj
+                main.postDelayed(teleSearchStep, 700)
             }
         }
     }
@@ -247,19 +240,16 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
                 return
             }
             zoom.setImmediate(zoom.current * 1.005f)
-            main.postDelayed(this, 120)
+            main.postDelayed(this, 150)
         }
     }
 
     private fun onLensChanged(old: String?, new: String?, ratio: Float) {
         val newLens = cam.lensOf(new)
+        if (old != null) {
+            lastSwitchText = "${cam.lensOf(old).label}→${newLens.label} pri ${fmt(ratio, 2)}x ${if (zoomingIn) "↑" else "↓"}"
+        }
         if (newLens == CameraControl.Lens.TELE && old != null && cam.lensOf(old) != CameraControl.Lens.TELE) {
-            // Pri zumiranju navzgor si zapomni najnižji ratio, pri katerem kamera preklopi na telefoto
-            val learned = settings.teleSwitchRatio
-            if (zoomingIn && (learned <= 0f || ratio < learned)) {
-                settings.teleSwitchRatio = ratio
-                android.util.Log.i(CameraControl.TAG, "Naučena točka preklopa na telefoto: $ratio")
-            }
             if (teleSearch) {
                 teleSearch = false
                 zoom.stop()
@@ -355,7 +345,6 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         val lens = cam.lensOf(st.activePhysicalId)
         val exp = st.exposureNs?.let { if (it > 0) "1/${(1_000_000_000.0 / it).toInt()} s" else "—" } ?: "—"
         val minFocus = phys?.minFocusDistanceM?.let { if (it.isInfinite()) "fiksen" else "${fmt(it, 2)} m" } ?: "—"
-        val learned = settings.teleSwitchRatio
         txtDiag.text = buildString {
             append("Kamera: log. ${cam.logicalId ?: "?"} → fiz. ${st.activePhysicalId ?: "?"} ${lens.label}")
             phys?.let { append(" (f ${fmt(it.focalMm, 1)} mm, ≈${fmt(it.fovRatio, 2)}x)") }
@@ -365,8 +354,12 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
             append(" · fokus ${CameraControl.diopterToMeters(st.focusDistanceDiopter)} (min $minFocus)")
             append("\nSvetloba: ISO ${st.iso ?: "—"} · $exp")
             append("\nTele: izračunano ${cam.teleNativeRatio?.let { fmt(it, 2) + "x" } ?: "—"}")
-            append(" · naučeno ${if (learned > 0f) fmt(learned, 2) + "x" else "—"}")
             append(" · cilj 5x = ${fmt(teleTarget(), 2)}x")
+            if (cam.physical.isNotEmpty()) {
+                append("\nLeče: " + cam.physical.values.sortedBy { it.fovRatio }
+                    .joinToString(" · ") { "${it.lens.label} ${fmt(it.fovRatio, 2)}x" })
+            }
+            append("\nZadnji preklop: ${lastSwitchText ?: "—"}")
             append("\n(dotik = ponovno izostri)")
         }
     }
@@ -532,12 +525,6 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
             isChecked = settings.showDiagnostics
         }
         layout.addView(diag)
-        val learned = settings.teleSwitchRatio
-        val resetTele = CheckBox(this).apply {
-            text = "Pozabi naučeno točko telefota" + if (learned > 0f) " (${fmt(learned, 2)}x)" else " (še ni naučena)"
-            isEnabled = learned > 0f
-        }
-        layout.addView(resetTele)
 
         AlertDialog.Builder(this)
             .setTitle("Nastavitve prenosa")
@@ -549,7 +536,6 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
                 settings.fps = FPS_OPTIONS[fps.selectedItemPosition]
                 settings.wheelSensitivity = wheelSens.progress
                 settings.showDiagnostics = diag.isChecked
-                if (resetTele.isChecked) settings.teleSwitchRatio = 0f
                 if (wantStream) {
                     Toast.makeText(this, "Kakovost se spremeni ob naslednjem prenosu.", Toast.LENGTH_LONG).show()
                 } else if (surfaceReady) {
