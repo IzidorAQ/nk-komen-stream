@@ -65,14 +65,30 @@
         android:textSize="18sp"
         android:textStyle="bold" />
 
-    <!-- Nastavitve zgoraj desno -->
-    <Button
-        android:id="@+id/btnSettings"
+    <!-- Zgoraj desno: YouTube dogodek + nastavitve -->
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"
         android:layout_margin="8dp"
-        android:text="Nastavitve" />
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnEvents"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:ellipsize="end"
+            android:maxWidth="260dp"
+            android:maxLines="1"
+            android:text="Dogodek: —" />
+
+        <Button
+            android:id="@+id/btnSettings"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Nastavitve" />
+    </LinearLayout>
 
     <!-- Upravljalnik zooma desno (za palec): 1x, kolo, 5x -->
     <LinearLayout

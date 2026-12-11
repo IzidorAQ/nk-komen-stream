@@ -88,5 +88,36 @@ class Settings(context: Context) {
             else -> server
         }
 
-    val url: String get() = if (streamKey.isBlank()) effectiveServer else "$effectiveServer/$streamKey"
+    // ---------------- YouTube dogodki (faza 3) ----------------
+
+    private fun str(k: String, def: String) = p.getString(k, def)!!
+    private fun putStr(k: String, v: String) = p.edit().putString(k, v).apply()
+
+    /** Predloga za nove dogodke. {nasprotnik} in {datum} se zamenjata. */
+    var tplTitle: String get() = str("tplTitle", "NK Komen – {nasprotnik}"); set(v) = putStr("tplTitle", v)
+    var tplDescription: String
+        get() = str("tplDesc", "Prenos tekme NK Komen – {nasprotnik} v živo ({datum}).")
+        set(v) = putStr("tplDesc", v)
+    var tplPrivacy: String get() = str("tplPrivacy", "public"); set(v) = putStr("tplPrivacy", v)
+    var tplCategory: String get() = str("tplCategory", "17"); set(v) = putStr("tplCategory", v)
+    var tplLatency: String get() = str("tplLatency", "normal"); set(v) = putStr("tplLatency", v)
+    var tplTags: String get() = str("tplTags", "NK Komen, nogomet, Komen"); set(v) = putStr("tplTags", v)
+    var tplPlaylist: String get() = str("tplPlaylist", ""); set(v) = putStr("tplPlaylist", v)
+    var tplDvr: Boolean get() = p.getBoolean("tplDvr", true); set(v) = p.edit().putBoolean("tplDvr", v).apply()
+    var tplKids: Boolean get() = p.getBoolean("tplKids", false); set(v) = p.edit().putBoolean("tplKids", v).apply()
+
+    /** Pretok aplikacije na YouTubu (ustvarjen prek API). */
+    var ytStreamId: String get() = str("ytStreamId", ""); set(v) = putStr("ytStreamId", v)
+    var ytStreamKey: String get() = str("ytStreamKey", ""); set(v) = putStr("ytStreamKey", v)
+
+    /** Izbran dogodek za prenos ("" = brez, uporabi ročni ključ). */
+    var eventId: String get() = str("evId", ""); set(v) = putStr("evId", v)
+    var eventTitle: String get() = str("evTitle", ""); set(v) = putStr("evTitle", v)
+
+    fun clearEvent() { eventId = ""; eventTitle = "" }
+
+    /** Ključ, ki se uporabi: pri izbranem dogodku ključ pretoka aplikacije, sicer ročni. */
+    val activeKey: String get() = if (eventId.isNotBlank() && ytStreamKey.isNotBlank()) ytStreamKey else streamKey
+
+    val url: String get() = if (activeKey.isBlank()) effectiveServer else "$effectiveServer/$activeKey"
 }

@@ -35,6 +35,8 @@ import com.pedro.library.rtmp.RtmpCamera2
 import com.pedro.library.util.BitrateAdapter
 import com.pedro.library.view.OpenGlView
 import java.util.Locale
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import kotlin.math.floor
 import kotlin.math.pow
 
@@ -54,6 +56,8 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     private lateinit var txtHealth: TextView
     private lateinit var recorder: Recorder
     private lateinit var health: Health
+    private lateinit var ytAuth: YouTubeAuth
+    private lateinit var btnEvents: Button
     /** Kakovost posnetka, ki je dejansko pripravljena (lahko pade na kakovost prenosa). */
     private var preparedRecordQuality: Quality? = null
     private var lastThermal = 0
@@ -94,6 +98,12 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         txtHealth = findViewById(R.id.txtHealth)
         recorder = Recorder(this)
         health = Health(this)
+        ytAuth = YouTubeAuth(this)
+        btnEvents = findViewById(R.id.btnEvents)
+        btnEvents.setOnClickListener {
+            if (wantStream) Toast.makeText(this, "Dogodek zamenjaš, ko prenos ustaviš.", Toast.LENGTH_SHORT).show()
+            else startActivity(android.content.Intent(this, EventsActivity::class.java))
+        }
         zoomWheel = findViewById(R.id.zoomWheel)
         vibrator = getSystemService(Vibrator::class.java)
 
@@ -483,7 +493,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     // ---------------- Oddajanje ----------------
 
     private fun startStream() {
-        if (settings.streamKey.isBlank() && (settings.server == YOUTUBE_RTMP || settings.server == YOUTUBE_RTMPS)) {
+        if (settings.activeKey.isBlank() && (settings.server == YOUTUBE_RTMP || settings.server == YOUTUBE_RTMPS)) {
             showSettings(); return
         }
         if (!camera.isOnPreview()) startPreview()
@@ -511,6 +521,43 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         status("Prenos ustavljen")
         updateStreamButton()
         main.postDelayed({ if (surfaceReady) startPreview() }, 300)
+        if (settings.eventId.isNotBlank()) askCompleteEvent()
+    }
+
+    /** Samodejna ustavitev je izklopljena, zato dogodek na YouTubu zaključimo sami. */
+    private fun askCompleteEvent() {
+        val id = settings.eventId
+        val title = settings.eventTitle
+        AlertDialog.Builder(this)
+            .setTitle("Končaj dogodek na YouTubu?")
+            .setMessage("»$title«\n\nČe izbereš »Samo prekini«, dogodek ostane odprt in lahko prenos nadaljuješ.")
+            .setPositiveButton("Končaj dogodek") { _, _ ->
+                lifecycleScope.launch {
+                    try {
+                        YouTubeApi(ytAuth.token()).completeBroadcast(id)
+                        if (settings.eventId == id) settings.clearEvent()
+                        updateEventButton()
+                        Toast.makeText(this@MainActivity, "Dogodek »$title« je zaključen.", Toast.LENGTH_LONG).show()
+                    } catch (e: Exception) {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Dogodka ni bilo mogoče zaključiti")
+                            .setMessage((e.message ?: e.toString()) + "\n\nZaključi ga ročno v YouTube Studiu.")
+                            .setPositiveButton("V redu", null)
+                            .show()
+                    }
+                }
+            }
+            .setNegativeButton("Samo prekini", null)
+            .show()
+    }
+
+    private fun updateEventButton() {
+        btnEvents.text = if (settings.eventId.isBlank()) "Dogodek: —" else "▶ ${settings.eventTitle}"
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateEventButton()
     }
 
     private fun updateStreamButton() {

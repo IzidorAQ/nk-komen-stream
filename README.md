@@ -15,9 +15,10 @@ Android aplikacija (Pixel 10 Pro XL) za prenos nogometnih tekem NK Komen v živo
 - [x] Faza 1: kamera, gladek zoom (ščip + gumbi z nastavljivo hitrostjo), RTMP na YouTube, 720p–4K, 30/60 fps, adaptivni bitrate, samodejno ponovno povezovanje
 - [x] Faza 1b: nov upravljalnik zooma in diagnostika telefota (glej spodaj) – čaka na preizkus na telefonu
 - [x] Faza 2: lokalno snemanje kot rezerva, prikaz temperature/baterije, RTMPS (glej spodaj) – čaka na preizkus na telefonu
-- [ ] Faza 3: urejevalnik overlayev + web overlay (repozitorij Overlay)
-- [ ] Faza 4: SRT oddajanje v OBS (več kamer)
-- [ ] Faza 5: samodejni zoom (zaznava žoge)
+- [x] Faza 3: YouTube dogodki prek API (ustvarjanje z vsemi nastavitvami, izbira dogodka za prenos, zaključek dogodka) – čaka na nastavitev Google Cloud in preizkus
+- [ ] Faza 4: urejevalnik overlayev + web overlay (repozitorij Overlay)
+- [ ] Faza 5: SRT oddajanje v OBS (več kamer)
+- [ ] Faza 6: samodejni zoom (zaznava žoge)
 
 ## Zoom (faza 1b)
 Desni rob zaslona, za palec desne roke:
@@ -41,6 +42,28 @@ Desni rob zaslona, za palec desne roke:
 - ⚠️ Če se aplikacija sesuje ali telefon ugasne med snemanjem, je MP4 neberljiv (ena datoteka, brez delitve). Neuspel posnetek Android po 7 dneh sam izbriše.
 - **Stanje telefona** (pod statusom): baterija in polnjenje, temperatura baterije, toplotno stanje sistema (normalno / toplo / vroče / PREGRETO …), čas snemanja in prost prostor z oceno, za koliko ur snemanja zadošča. Oranžno = opozorilo, rdeče = ukrepaj; ob pregretju se pokaže obvestilo.
 - **RTMPS**: privzeto vklopljeno – YouTube strežnik se samodejno uporabi kot `rtmps://a.rtmps.youtube.com:443/live2` (🔒 v statusu). Za lastne strežnike se uporabi naslov, kot je vpisan.
+
+## YouTube dogodki (faza 3)
+Gumb **Dogodek** (zgoraj desno) odpre seznam napovedanih in aktivnih dogodkov na tvojem kanalu.
+- **+ NOV DOGODEK**: nasprotnik, naslov in opis (samodejno iz predloge, `{nasprotnik}` in `{datum}`), začetek, thumbnail (slika se obreže na 1280×720), zasebnost, kategorija (privzeto Šport), zamik (normalen / nizek / zelo nizek), oznake, predvajalni seznam, DVR, »namenjeno otrokom«. Nastavitve se shranijo kot privzete za naslednjič.
+- Dogodek se ustvari s **samodejnim zagonom** (gre v živo, ko pritisneš ZAČNI PRENOS) in **brez samodejne ustavitve** (izpad povezave ga ne konča).
+- **Dotik na dogodek** → *Izberi za prenos* (aplikacija ga poveže s svojim pretokom »NK Komen Stream (aplikacija)«, ki ga ustvari ob prvi uporabi, s spremenljivo ločljivostjo do 4K), *Odpri v Studiu*, *Odpri na YouTubu*, *Izbriši*.
+- Ob **USTAVI** aplikacija vpraša, ali naj dogodek zaključi na YouTubu (ali le prekine, da lahko nadaljuješ).
+- *Brez dogodka* = prenos z ročnim ključem iz Nastavitev (kot prej).
+- **Ni mogoče prek API:** monetizacija (velja privzeta nastavitev kanala v Studiu), kartice in zaključni zasloni. Thumbnail zahteva preverjen kanal.
+- Zelo nizek zamik ne podpira 1440p/4K – za 4K izberi normalen zamik.
+
+### Enkratna nastavitev Google Cloud (≈15 min, na računalniku)
+1. Odpri <https://console.cloud.google.com/> (prijavljen z Google računom, ki upravlja YouTube kanal) → zgoraj **Izberi projekt → Nov projekt**, ime npr. `NK Komen Stream` → Ustvari.
+2. **APIs & Services → Library** → poišči **YouTube Data API v3** → **Enable**.
+3. **APIs & Services → OAuth consent screen** (ali *Google Auth Platform → Branding*): tip **External**, ime aplikacije `NK Komen Stream`, tvoj e-naslov kot podporni in kontaktni → shrani. Pod **Audience** klikni **Publish app** (»In production«). Preverjanja ni treba oddati – ob prijavi bo Google pokazal opozorilo »Google te aplikacije ni preveril«: klikni *Napredno → Nadaljuj*. (Če ostane v načinu *Testing*, prijava poteče vsakih 7 dni.)
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID** → tip **Android**:
+   - Package name: `si.nkkomen.stream`
+   - SHA-1: `AC:CF:7C:24:C5:00:E1:57:21:76:CF:9D:0D:24:91:AE:FC:B6:0D:0A`
+   → Create. (Ničesar ni treba kopirati v aplikacijo.)
+5. V aplikaciji: **Dogodek → Osveži** → izberi Google račun in YouTube kanal → potrdi dostop.
+
+Dnevna omejitev API je 10.000 enot (ustvarjanje dogodka ≈ 150–200), kar zadošča za več dogodkov na dan.
 
 ## Gradnja
 GitHub Actions zgradi APK ob vsakem pushu na `main` in na veje `claude/**`. Izdaja »zadnja« (za namestitev na telefon) se objavi samo iz `main`; za druge veje je APK v artefaktih zagona.
