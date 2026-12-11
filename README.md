@@ -30,9 +30,10 @@ Desni rob zaslona, za palec desne roke:
 - Aplikacija uporablja logično zadnjo kamero (kamera sama izbira širokokotno/glavno/telefoto lečo glede na zoom). Zoom in diagnostika gresta mimo RootEncoderja neposredno na Camera2 sejo (`CameraControl.kt`), ker knjižnica ne posreduje rezultatov zajema.
 - Levo pod statusom je **diagnostika**: aktivna fizična kamera, zahtevan/dejanski zoom, razpon, način in stanje AF, razdalja ostrenja (in najmanjša za to lečo), ISO in čas osvetlitve, izračunana in naučena točka telefota. **Dotik = ponovno izostri.** Izklop: Nastavitve → »Diagnostika kamere na zaslonu«.
 - V logcat (`adb logcat -s NKKamera`) se ob zagonu izpišejo vse kamere, fizični ID-ji, goriščnice, velikosti senzorjev, razpon `CONTROL_ZOOM_RATIO` in najmanjša razdalja ostrenja; ob vsakem preklopu leče pa ratio, pri katerem se je zgodil.
-- **Gumb 5x** zumira do točke, kjer telefoto snema brez digitalnega zooma, izračunane iz goriščnic in velikosti senzorjev (referenca 1x = glavna leča, tj. fizična kamera z največjim senzorjem). Če kamera tam še ne preklopi, počaka 0,7 s in nato počasi nadaljuje (največ +15 %), dokler ne izbere telefota. Ob vsakem preklopu na telefoto se sproži ponovno ostrenje (AF trigger), nato se nadaljuje neprekinjen AF.
-- Diagnostika pokaže tudi izračunani »x« vsake leče in zadnji opaženi preklop (smer ↑/↓). Pri hitrem zumiranju kamera preklopi z zamikom, zato se točka preklopa ne »uči« več samodejno.
-- Če telefoto v šibki svetlobi ali na kratki razdalji ne preklopi (kamera ostane na glavni leči z digitalnim zoomom), to pokaže diagnostika; naslednji korak bi bil neposredno odpiranje fizične telefoto kamere.
+- **Gumb 5x** zvezno zumira do **4,83x** – izmerjene točke, kjer Pixel 10 Pro XL pri dobri svetlobi preklopi na telefoto (v obe smeri pri 4,8x). Ob preklopu na telefoto se sproži ponovno ostrenje (AF trigger), nato se nadaljuje neprekinjen AF.
+- **Šibka svetloba:** kamera namerno ostane na glavni leči (večji senzor, manj šuma) do ~9x; pri zmanjševanju nato telefoto obdrži do 4,8x. Gumb 5x se tudi takrat ustavi pri 4,83x in pokaže obvestilo »TELE ni na voljo (šibka svetloba)«.
+- Diagnostika pokaže izračunani »x« vsake leče (iz goriščnic in senzorjev; 1x = leča z največjim senzorjem) in zadnji opaženi preklop (smer ↑/↓).
+- Odprto: če se bo na večernih tekmah izkazalo, da je telefoto (kljub šumu) boljši od povečane glavne leče med 4,8x in 9x, je naslednji korak neposredno odpiranje fizične telefoto kamere (večja predelava, lasten vir kamere za RootEncoder).
 
 ## Gradnja
 GitHub Actions zgradi APK ob vsakem pushu na `main` in na veje `claude/**`. Izdaja »zadnja« (za namestitev na telefon) se objavi samo iz `main`; za druge veje je APK v artefaktih zagona.

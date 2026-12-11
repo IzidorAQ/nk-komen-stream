@@ -38,6 +38,9 @@ import java.util.Locale
 import kotlin.math.floor
 import kotlin.math.pow
 
+/** Gumb 5x: točka, kjer Pixel 10 Pro XL pri dobri svetlobi preklopi na telefoto (izmerjeno 4,8x). */
+private const val TELE_TARGET = 4.83f
+
 class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback {
 
     private lateinit var settings: Settings
@@ -60,9 +63,8 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     private var wantStream = false
     private var surfaceReady = false
 
-    /** Ali gumb 5x išče točko preklopa na telefoto (prvič, ko še ni naučena). */
+    /** Ali po gumbu 5x čakamo na preverjanje, ali je kamera preklopila na telefoto. */
     private var teleSearch = false
-    private var teleSearchLimit = 0f
     /** Zadnji opažen preklop leče (za diagnostiko), npr. "GLAVNA→TELE pri 4,92x ↑". */
     private var lastSwitchText: String? = null
     private var lastAppliedZoom = 1f
@@ -198,7 +200,8 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     }
 
     /** Cilj gumba 5x: točka, kjer telefoto snema brez digitalnega zooma (iz goriščnic). */
-    private fun teleTarget(): Float = (cam.teleNativeRatio ?: 5f).coerceIn(zoom.min, zoom.max)
+    /** Cilj gumba 5x: izmerjena točka preklopa na telefoto (Pixel 10 Pro XL, dobra svetloba). */
+    private fun teleTarget(): Float = TELE_TARGET.coerceIn(zoom.min, zoom.max)
 
     private fun activeLens(): CameraControl.Lens = cam.lensOf(cam.state?.activePhysicalId)
 
@@ -218,29 +221,22 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     }
 
     private fun onTeleTargetReached() {
-        when {
-            activeLens() == CameraControl.Lens.TELE -> main.postDelayed({ cam.refocus() }, 150)
-            cam.teleNativeRatio != null -> {
-                // Telefoto se še ni vklopil: počasi zumiraj naprej, dokler ga kamera ne izbere
-                teleSearch = true
-                teleSearchLimit = (cam.teleNativeRatio!! * 1.15f).coerceAtMost(zoom.max)
-                // Kamera včasih preklopi z zamikom (telefoto se mora "ogreti") – najprej počakaj
-                main.postDelayed(teleSearchStep, 700)
-            }
+        if (activeLens() == CameraControl.Lens.TELE) {
+            main.postDelayed({ cam.refocus() }, 150)
+            return
         }
+        // Kamera včasih preklopi z zamikom – počakaj, nato le obvesti (zoom ostane na cilju)
+        teleSearch = true
+        main.postDelayed(teleCheck, 700)
     }
 
-    private val teleSearchStep = object : Runnable {
-        override fun run() {
-            if (!teleSearch) return
-            if (activeLens() == CameraControl.Lens.TELE) { teleSearch = false; return }
-            if (zoom.current >= teleSearchLimit) {
-                teleSearch = false
-                status("Telefoto se ni vklopil do ${fmt(teleSearchLimit, 2)}x (šibka svetloba ali preblizu?)", error = true)
-                return
-            }
-            zoom.setImmediate(zoom.current * 1.005f)
-            main.postDelayed(this, 150)
+    /** V šibki svetlobi kamera pri 4,83x ostane na glavni leči (preklopi šele pri ~9x). */
+    private val teleCheck = Runnable {
+        if (!teleSearch) return@Runnable
+        teleSearch = false
+        if (activeLens() != CameraControl.Lens.TELE) {
+            Toast.makeText(this, "TELE ni na voljo (šibka svetloba) – glavna leča, ${fmt(zoom.current, 2)}x",
+                Toast.LENGTH_LONG).show()
         }
     }
 
@@ -250,10 +246,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
             lastSwitchText = "${cam.lensOf(old).label}→${newLens.label} pri ${fmt(ratio, 2)}x ${if (zoomingIn) "↑" else "↓"}"
         }
         if (newLens == CameraControl.Lens.TELE && old != null && cam.lensOf(old) != CameraControl.Lens.TELE) {
-            if (teleSearch) {
-                teleSearch = false
-                zoom.stop()
-            }
+            teleSearch = false
             main.postDelayed({ cam.refocus() }, 150)
         }
         updateZoomLabel()
