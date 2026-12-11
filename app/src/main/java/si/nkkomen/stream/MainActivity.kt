@@ -314,15 +314,22 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     }
 
     /**
-     * Odmik → hitrost (podvojitve/s). Ob sredini mrtvi pas, nato kvadratno naraščanje:
-     * na robu drsnika = nastavljena največja hitrost, čez rob (na gumbih) še hitreje.
+     * Odmik → hitrost (podvojitve/s). Ob sredini majhen mrtvi pas, nato kubično naraščanje
+     * (fino blizu sredine): na robu drsnika = nastavljena največja hitrost.
+     * Čez rob (na gumbih) hitrost raste še linearno do 2,5× največje.
      */
     private fun rockerSpeed(d: Float): Float {
-        val dead = 0.1f
+        val dead = 0.04f
         val a = kotlin.math.abs(d)
         if (a < dead) return 0f
-        val e = (a - dead) / (1f - dead)
-        return Math.signum(d) * settings.rockerMaxSpeed * e * e
+        val max = settings.rockerMaxSpeed
+        val speed = if (a <= 1f) {
+            val e = (a - dead) / (1f - dead)
+            max * e * e * e
+        } else {
+            max * (1f + 1.5f * (a - 1f) / (ZoomRocker.MAX_DEFLECTION - 1f))
+        }
+        return Math.signum(d) * speed
     }
 
     private fun rockerHaptics(level: Float) {

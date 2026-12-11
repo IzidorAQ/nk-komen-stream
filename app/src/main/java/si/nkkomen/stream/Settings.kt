@@ -44,8 +44,8 @@ class Settings(context: Context) {
         get() = p.getInt("wheelSens", 50)
         set(v) = p.edit().putInt("wheelSens", v).apply()
 
-    /** Hitrost zooma na robu drsnika v podvojitvah/s (0,3 pri 0 do 3,0 pri 100). */
-    val rockerMaxSpeed: Float get() = 0.3f + wheelSensitivity.coerceIn(0, 100) / 100f * 2.7f
+    /** Hitrost zooma na robu drsnika v podvojitvah/s (0,2 pri 0 do 2,0 pri 100). */
+    val rockerMaxSpeed: Float get() = 0.2f + wheelSensitivity.coerceIn(0, 100) / 100f * 1.8f
 
     var showDiagnostics: Boolean
         get() = p.getBoolean("diag", true)

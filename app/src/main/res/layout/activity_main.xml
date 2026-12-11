@@ -90,7 +90,7 @@
             android:text="Nastavitve" />
     </LinearLayout>
 
-    <!-- Upravljalnik zooma desno (za palec): 1x, drsnik, 5x -->
+    <!-- Upravljalnik zooma desno (za palec): 5x zgoraj, drsnik, 1x spodaj -->
     <LinearLayout
         android:id="@+id/zoomBar"
         android:layout_width="84dp"
@@ -103,14 +103,14 @@
         android:orientation="vertical">
 
         <TextView
-            android:id="@+id/btnZoom1"
+            android:id="@+id/btnZoom5"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
             android:layout_width="64dp"
             android:layout_height="64dp"
             android:background="@drawable/btn_zoom"
-            android:text="1x"
+            android:text="5x"
             android:textColor="#FFF"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -124,14 +124,14 @@
             android:layout_weight="1" />
 
         <TextView
-            android:id="@+id/btnZoom5"
+            android:id="@+id/btnZoom1"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
             android:layout_width="64dp"
             android:layout_height="64dp"
             android:background="@drawable/btn_zoom"
-            android:text="5x"
+            android:text="1x"
             android:textColor="#FFF"
             android:textSize="18sp"
             android:textStyle="bold" />
