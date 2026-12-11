@@ -8,8 +8,8 @@ Android aplikacija (Pixel 10 Pro XL) za prenos nogometnih tekem NK Komen v živo
 3. Nove različice se zgradijo samodejno ob vsaki spremembi kode; namestiš jih čez staro (nastavitve ostanejo).
 
 ## Priprava YouTube
-- YouTube Studio → Ustvari → Prenos v živo → **Pretok** → kopiraj *ključ pretoka* v Nastavitve aplikacije.
-- V nastavitvah prenosa **izklopi "Samodejni zagon" in "Samodejna ustavitev" (Auto-start / Auto-stop)**, da dogodek ob izpadu povezave ostane odprt.
+- **Priporočeno:** dogodke ustvarjaj v aplikaciji (gumb *Dogodek*, glej »YouTube dogodki«) – nastavitve so pravilne samodejno.
+- **Ročno (brez dogodka):** YouTube Studio (studio.youtube.com) → Ustvari → Prenos v živo → zavihek **Pretok** → kopiraj *ključ pretoka* v Nastavitve aplikacije. V istem zavihku pod *Nastavitve pretoka → Dodatne nastavitve* **vklopi samodejni zagon** in **izklopi samodejno ustavitev** (da izpad povezave ne konča prenosa). Na koncu tekme prenos zaključi v Studiu s »Končaj prenos«.
 
 ## Stanje
 - [x] Faza 1: kamera, gladek zoom (ščip + gumbi z nastavljivo hitrostjo), RTMP na YouTube, 720p–4K, 30/60 fps, adaptivni bitrate, samodejno ponovno povezovanje
