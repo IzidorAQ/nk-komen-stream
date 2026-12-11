@@ -14,6 +14,11 @@ val QUALITIES = listOf(
 val FPS_OPTIONS = listOf(30, 60)
 
 const val YOUTUBE_RTMP = "rtmp://a.rtmp.youtube.com/live2"
+const val YOUTUBE_RTMPS = "rtmps://a.rtmps.youtube.com:443/live2"
+
+/** Izbire kakovosti posnetka v nastavitvah (indeks → pomen). */
+const val REC_AUTO = -1   // eno stopnjo nad prenosom (ali enako, če je prenos že najvišji)
+const val REC_SAME = -2   // enako kot prenos (skupni kodirnik)
 
 class Settings(context: Context) {
     private val p = context.getSharedPreferences("nastavitve", Context.MODE_PRIVATE)
@@ -53,5 +58,35 @@ class Settings(context: Context) {
 
     val quality: Quality get() = QUALITIES[qualityIndex.coerceIn(0, QUALITIES.lastIndex)]
 
-    val url: String get() = if (streamKey.isBlank()) server else "$server/$streamKey"
+    /** Šifriran prenos (RTMPS) za YouTube strežnik. */
+    var useRtmps: Boolean
+        get() = p.getBoolean("rtmps", true)
+        set(v) = p.edit().putBoolean("rtmps", v).apply()
+
+    /** Lokalni rezervni posnetek med prenosom. */
+    var recordEnabled: Boolean
+        get() = p.getBoolean("record", true)
+        set(v) = p.edit().putBoolean("record", v).apply()
+
+    /** REC_AUTO, REC_SAME ali indeks v QUALITIES. */
+    var recordChoice: Int
+        get() = p.getInt("recQuality", REC_AUTO)
+        set(v) = p.edit().putInt("recQuality", v).apply()
+
+    val recordQuality: Quality
+        get() = when (val c = recordChoice) {
+            REC_AUTO -> QUALITIES[(qualityIndex.coerceIn(0, QUALITIES.lastIndex) + 1).coerceAtMost(QUALITIES.lastIndex)]
+            REC_SAME -> quality
+            else -> QUALITIES[c.coerceIn(0, QUALITIES.lastIndex)]
+        }
+
+    /** Strežnik, ki se dejansko uporabi (YouTube RTMP → RTMPS, če je vklopljeno). */
+    val effectiveServer: String
+        get() = when {
+            useRtmps && server == YOUTUBE_RTMP -> YOUTUBE_RTMPS
+            !useRtmps && server == YOUTUBE_RTMPS -> YOUTUBE_RTMP
+            else -> server
+        }
+
+    val url: String get() = if (streamKey.isBlank()) effectiveServer else "$effectiveServer/$streamKey"
 }

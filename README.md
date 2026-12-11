@@ -14,7 +14,7 @@ Android aplikacija (Pixel 10 Pro XL) za prenos nogometnih tekem NK Komen v živo
 ## Stanje
 - [x] Faza 1: kamera, gladek zoom (ščip + gumbi z nastavljivo hitrostjo), RTMP na YouTube, 720p–4K, 30/60 fps, adaptivni bitrate, samodejno ponovno povezovanje
 - [x] Faza 1b: nov upravljalnik zooma in diagnostika telefota (glej spodaj) – čaka na preizkus na telefonu
-- [ ] Faza 2: lokalno snemanje kot rezerva, prikaz temperature/baterije, RTMPS
+- [x] Faza 2: lokalno snemanje kot rezerva, prikaz temperature/baterije, RTMPS (glej spodaj) – čaka na preizkus na telefonu
 - [ ] Faza 3: urejevalnik overlayev + web overlay (repozitorij Overlay)
 - [ ] Faza 4: SRT oddajanje v OBS (več kamer)
 - [ ] Faza 5: samodejni zoom (zaznava žoge)
@@ -34,6 +34,13 @@ Desni rob zaslona, za palec desne roke:
 - **Šibka svetloba:** kamera namerno ostane na glavni leči (večji senzor, manj šuma) do ~9x; pri zmanjševanju nato telefoto obdrži do 4,8x. Gumb 5x se tudi takrat ustavi pri 4,83x in pokaže obvestilo »TELE ni na voljo (šibka svetloba)«.
 - Diagnostika pokaže izračunani »x« vsake leče (iz goriščnic in senzorjev; 1x = leča z največjim senzorjem) in zadnji opaženi preklop (smer ↑/↓).
 - Odprto: če se bo na večernih tekmah izkazalo, da je telefoto (kljub šumu) boljši od povečane glavne leče med 4,8x in 9x, je naslednji korak neposredno odpiranje fizične telefoto kamere (večja predelava, lasten vir kamere za RootEncoder).
+
+## Rezervni posnetek, stanje telefona, RTMPS (faza 2)
+- **Lokalni posnetek** se začne in konča samodejno skupaj s prenosom (izklop v Nastavitvah). Shrani se kot ena MP4 datoteka v **Galerija → Movies/NK Komen** (`NK_Komen_LLLL-MM-DD_HH-MM-SS.mp4`). Med kratkimi izpadi povezave snemanje teče naprej.
+- **Kakovost posnetka** (Nastavitve): *Samodejno* = stopnjo višje od prenosa (pri prenosu 4K enako kot prenos), *Enako kot prenos* ali fiksno 720p/1080p/1440p/4K. Pri drugačni ločljivosti ima posnetek svoj kodirnik, zato ga prilagodljiv bitrate prenosa ne poslabša. Če telefon dveh kodirnikov ne zmore, aplikacija samodejno snema v kakovosti prenosa in to pove.
+- ⚠️ Če se aplikacija sesuje ali telefon ugasne med snemanjem, je MP4 neberljiv (ena datoteka, brez delitve). Neuspel posnetek Android po 7 dneh sam izbriše.
+- **Stanje telefona** (pod statusom): baterija in polnjenje, temperatura baterije, toplotno stanje sistema (normalno / toplo / vroče / PREGRETO …), čas snemanja in prost prostor z oceno, za koliko ur snemanja zadošča. Oranžno = opozorilo, rdeče = ukrepaj; ob pregretju se pokaže obvestilo.
+- **RTMPS**: privzeto vklopljeno – YouTube strežnik se samodejno uporabi kot `rtmps://a.rtmps.youtube.com:443/live2` (🔒 v statusu). Za lastne strežnike se uporabi naslov, kot je vpisan.
 
 ## Gradnja
 GitHub Actions zgradi APK ob vsakem pushu na `main` in na veje `claude/**`. Izdaja »zadnja« (za namestitev na telefon) se objavi samo iz `main`; za druge veje je APK v artefaktih zagona.

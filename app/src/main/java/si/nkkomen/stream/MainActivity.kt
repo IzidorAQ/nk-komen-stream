@@ -51,6 +51,12 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     private lateinit var txtZoom: TextView
     private lateinit var btnStream: Button
     private lateinit var txtDiag: TextView
+    private lateinit var txtHealth: TextView
+    private lateinit var recorder: Recorder
+    private lateinit var health: Health
+    /** Kakovost posnetka, ki je dejansko pripravljena (lahko pade na kakovost prenosa). */
+    private var preparedRecordQuality: Quality? = null
+    private var lastThermal = 0
     private lateinit var zoomWheel: ZoomWheel
     private lateinit var scaleDetector: ScaleGestureDetector
     private lateinit var cam: CameraControl
@@ -85,6 +91,9 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         txtZoom = findViewById(R.id.txtZoom)
         btnStream = findViewById(R.id.btnStream)
         txtDiag = findViewById(R.id.txtDiag)
+        txtHealth = findViewById(R.id.txtHealth)
+        recorder = Recorder(this)
+        health = Health(this)
         zoomWheel = findViewById(R.id.zoomWheel)
         vibrator = getSystemService(Vibrator::class.java)
 
@@ -113,10 +122,12 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         }
         if (settings.streamKey.isBlank()) showSettings()
         main.post(diagTick)
+        main.post(healthTick)
     }
 
     override fun onDestroy() {
         main.removeCallbacks(diagTick)
+        main.removeCallbacks(healthTick)
         super.onDestroy()
     }
 
@@ -137,12 +148,38 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
 
     private fun prepareEncoders(): Boolean {
         val q = settings.quality
-        val videoOk = camera.prepareVideo(q.width, q.height, settings.fps, q.maxBitrate, 2, 0)
+        val r = if (settings.recordEnabled) settings.recordQuality else q
+        var videoOk = camera.prepareVideo(
+            q.width, q.height, settings.fps, q.maxBitrate, 2, 0, -1, -1,
+            r.width, r.height, r.maxBitrate,
+        )
+        preparedRecordQuality = r
+        if (!videoOk && r != q) {
+            // Drugi kodirnik ni uspel – posnetek v isti kakovosti kot prenos
+            videoOk = camera.prepareVideo(q.width, q.height, settings.fps, q.maxBitrate, 2, 0)
+            preparedRecordQuality = q
+            if (videoOk) Toast.makeText(this,
+                "Posnetek ${r.label} ni mogoč – snemam v ${q.label} (kot prenos)", Toast.LENGTH_LONG).show()
+        }
         val audioOk = camera.prepareAudio(128 * 1024, 48000, true)
         if (!videoOk || !audioOk) {
             status("Telefon ne podpira ${q.label} @ ${settings.fps} fps", error = true)
         }
         return videoOk && audioOk
+    }
+
+    private fun startRecordingIfEnabled() {
+        if (!settings.recordEnabled || recorder.isActive) return
+        if (!recorder.start(camera)) {
+            Toast.makeText(this, "Snemanje ni uspelo: ${recorder.lastError}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun stopRecording() {
+        if (!recorder.isActive) return
+        val name = recorder.fileName
+        recorder.stop(camera)
+        Toast.makeText(this, "Posnetek shranjen: Movies/NK Komen/$name", Toast.LENGTH_LONG).show()
     }
 
     private fun startPreview() {
@@ -172,10 +209,9 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         zoom.stop()
         teleSearch = false
         cam.detach()
-        if (camera.isStreaming()) {
-            wantStream = false
-            camera.stopStream()
-        }
+        wantStream = false
+        stopRecording()
+        if (camera.isStreaming()) camera.stopStream()
         if (camera.isOnPreview()) camera.stopPreview()
         updateStreamButton()
     }
@@ -313,6 +349,60 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         else "${fmt(zoom.current, 1)}x · ${lens.label}"
     }
 
+    /** Baterija, temperatura, snemanje in prostor – vsako sekundo. */
+    private val healthTick = object : Runnable {
+        override fun run() {
+            updateHealth()
+            main.postDelayed(this, 1000)
+        }
+    }
+
+    private fun updateHealth() {
+        val h = runCatching { health.read() }.getOrNull() ?: return
+        var worst = Health.Level.OK
+        fun bump(l: Health.Level) { if (l.ordinal > worst.ordinal) worst = l }
+
+        val parts = ArrayList<String>()
+        h.batteryPct?.let { pct ->
+            parts += "Baterija $pct %" + if (h.charging) " (polni)" else ""
+            if (!h.charging) bump(if (pct <= 10) Health.Level.BAD else if (pct <= 20) Health.Level.WARN else Health.Level.OK)
+        }
+        h.batteryTempC?.let { t ->
+            parts += "${fmt(t, 1)} °C"
+            bump(if (t >= 45f) Health.Level.BAD else if (t >= 41f) Health.Level.WARN else Health.Level.OK)
+        }
+        parts += "toplota: ${Health.thermalName(h.thermalStatus)}"
+        bump(Health.thermalLevel(h.thermalStatus))
+        if (h.thermalStatus >= android.os.PowerManager.THERMAL_STATUS_SEVERE && lastThermal < android.os.PowerManager.THERMAL_STATUS_SEVERE) {
+            Toast.makeText(this, "Telefon je pregret – zmanjšaj kakovost, umakni ga s sonca ali ohladi.", Toast.LENGTH_LONG).show()
+        }
+        lastThermal = h.thermalStatus
+
+        val rec = preparedRecordQuality ?: settings.recordQuality
+        if (recorder.isActive) {
+            val sec = recorder.elapsedMs / 1000
+            val t = if (sec >= 3600) String.format(Locale.US, "%d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60)
+            else String.format(Locale.US, "%02d:%02d", sec / 60, sec % 60)
+            parts += "● REC $t (${rec.label})" + if (recorder.lastError != null) " NAPAKA" else ""
+            if (recorder.lastError != null) bump(Health.Level.BAD)
+        } else if (!settings.recordEnabled) {
+            parts += "snemanje izklopljeno"
+        }
+        if (h.freeBytes >= 0) {
+            // Ocena preostalega časa snemanja (video + zvok)
+            val bytesPerHour = (rec.maxBitrate + 128_000L) / 8 * 3600
+            val hours = h.freeBytes.toDouble() / bytesPerHour
+            parts += "prosto ${h.freeBytes / 1_000_000_000} GB ≈ ${fmt(hours.toFloat(), 1)} h"
+            if (settings.recordEnabled) bump(if (hours < 0.5) Health.Level.BAD else if (hours < 2) Health.Level.WARN else Health.Level.OK)
+        }
+        txtHealth.text = parts.joinToString("  ·  ")
+        txtHealth.setTextColor(when (worst) {
+            Health.Level.OK -> Color.WHITE
+            Health.Level.WARN -> Color.parseColor("#FFB74D")
+            Health.Level.BAD -> Color.parseColor("#FF5252")
+        })
+    }
+
     /** Osvežuje prikaz leče/diagnostike in pripne callback na novo sejo kamere. */
     private val diagTick = object : Runnable {
         override fun run() {
@@ -393,7 +483,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     // ---------------- Oddajanje ----------------
 
     private fun startStream() {
-        if (settings.streamKey.isBlank() && settings.server == YOUTUBE_RTMP) {
+        if (settings.streamKey.isBlank() && (settings.server == YOUTUBE_RTMP || settings.server == YOUTUBE_RTMPS)) {
             showSettings(); return
         }
         if (!camera.isOnPreview()) startPreview()
@@ -409,12 +499,14 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         camera.getStreamClient().setReTries(1_000_000)
         wantStream = true
         camera.startStream(settings.url)
+        startRecordingIfEnabled()
         status("Povezujem ...")
         updateStreamButton()
     }
 
     private fun stopStream() {
         wantStream = false
+        stopRecording()
         if (camera.isStreaming()) camera.stopStream()
         status("Prenos ustavljen")
         updateStreamButton()
@@ -434,7 +526,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     override fun onConnectionStarted(url: String) {}
 
     override fun onConnectionSuccess() = runOnUiThread {
-        status("● V ŽIVO  ${settings.quality.label}")
+        status("● V ŽIVO  ${settings.quality.label}" + if (settings.url.startsWith("rtmps")) "  🔒" else "")
     }
 
     override fun onConnectionFailed(reason: String) {
@@ -448,6 +540,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
                 main.postDelayed({ if (wantStream) { wantStream = false; startStream() } }, 5000)
             } else {
                 status("Povezava ni uspela: $reason", error = true)
+                stopRecording()
                 camera.stopStream()
                 updateStreamButton()
             }
@@ -510,6 +603,26 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         layout.addView(label("Sličice na sekundo"))
         layout.addView(fps)
 
+        val rtmps = CheckBox(this).apply {
+            text = "Šifrirana povezava (RTMPS) za YouTube"
+            isChecked = settings.useRtmps
+        }
+        layout.addView(rtmps)
+
+        val record = CheckBox(this).apply {
+            text = "Lokalni rezervni posnetek med prenosom (Galerija → Movies/NK Komen)"
+            isChecked = settings.recordEnabled
+        }
+        layout.addView(record)
+        val recOptions = listOf("Samodejno (stopnjo višje od prenosa)", "Enako kot prenos") +
+            QUALITIES.map { "${it.label} (${it.maxBitrate / 1_000_000} Mbps)" }
+        val recQuality = Spinner(this).apply {
+            adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, recOptions)
+            setSelection(when (val c = settings.recordChoice) { REC_AUTO -> 0; REC_SAME -> 1; else -> c + 2 })
+        }
+        layout.addView(label("Kakovost posnetka"))
+        layout.addView(recQuality)
+
         val wheelSens = SeekBar(this).apply { max = 100; progress = settings.wheelSensitivity }
         layout.addView(label("Občutljivost kolesa za zoom (levo = počasneje, desno = hitreje)"))
         layout.addView(wheelSens)
@@ -523,10 +636,13 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
             .setTitle("Nastavitve prenosa")
             .setView(android.widget.ScrollView(this).apply { addView(layout) })
             .setPositiveButton("Shrani") { _, _ ->
-                settings.server = server.text.toString().ifBlank { YOUTUBE_RTMP }
+                settings.server = server.text.toString().ifBlank { YOUTUBE_RTMP }.let { if (it == YOUTUBE_RTMPS) YOUTUBE_RTMP else it }
                 settings.streamKey = key.text.toString()
                 settings.qualityIndex = quality.selectedItemPosition
                 settings.fps = FPS_OPTIONS[fps.selectedItemPosition]
+                settings.useRtmps = rtmps.isChecked
+                settings.recordEnabled = record.isChecked
+                settings.recordChoice = when (val i = recQuality.selectedItemPosition) { 0 -> REC_AUTO; 1 -> REC_SAME; else -> i - 2 }
                 settings.wheelSensitivity = wheelSens.progress
                 settings.showDiagnostics = diag.isChecked
                 if (wantStream) {

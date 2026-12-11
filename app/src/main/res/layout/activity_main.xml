@@ -9,18 +9,47 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- Status zgoraj levo -->
-    <TextView
-        android:id="@+id/txtStatus"
+    <!-- Zgoraj levo: status, stanje telefona, diagnostika -->
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|start"
         android:layout_margin="12dp"
-        android:background="@drawable/panel"
-        android:padding="8dp"
-        android:text="Pripravljen"
-        android:textColor="#FFF"
-        android:textSize="15sp" />
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/txtStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/panel"
+            android:padding="8dp"
+            android:text="Pripravljen"
+            android:textColor="#FFF"
+            android:textSize="15sp" />
+
+        <!-- Baterija, temperatura, snemanje, prostor -->
+        <TextView
+            android:id="@+id/txtHealth"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/panel"
+            android:padding="6dp"
+            android:textColor="#FFF"
+            android:textSize="13sp" />
+
+        <!-- Diagnostika kamere; dotik = ponovno ostrenje -->
+        <TextView
+            android:id="@+id/txtDiag"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/panel"
+            android:fontFamily="monospace"
+            android:padding="6dp"
+            android:textColor="#B9F6CA"
+            android:textSize="11sp" />
+    </LinearLayout>
 
     <!-- Trenutni zoom zgoraj na sredini -->
     <TextView
@@ -44,20 +73,6 @@
         android:layout_gravity="top|end"
         android:layout_margin="8dp"
         android:text="Nastavitve" />
-
-    <!-- Diagnostika kamere (pod statusom levo); dotik = ponovno ostrenje -->
-    <TextView
-        android:id="@+id/txtDiag"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|start"
-        android:layout_marginStart="12dp"
-        android:layout_marginTop="64dp"
-        android:background="@drawable/panel"
-        android:fontFamily="monospace"
-        android:padding="6dp"
-        android:textColor="#B9F6CA"
-        android:textSize="11sp" />
 
     <!-- Upravljalnik zooma desno (za palec): 1x, kolo, 5x -->
     <LinearLayout
