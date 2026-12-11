@@ -38,7 +38,6 @@ import java.util.Locale
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import kotlin.math.floor
-import kotlin.math.pow
 
 /** Gumb 5x: točka, kjer Pixel 10 Pro XL pri dobri svetlobi preklopi na telefoto (izmerjeno 4,8x). */
 private const val TELE_TARGET = 4.83f
@@ -61,7 +60,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     /** Kakovost posnetka, ki je dejansko pripravljena (lahko pade na kakovost prenosa). */
     private var preparedRecordQuality: Quality? = null
     private var lastThermal = 0
-    private lateinit var zoomWheel: ZoomWheel
+    private lateinit var zoomRocker: ZoomRocker
     private lateinit var scaleDetector: ScaleGestureDetector
     private lateinit var cam: CameraControl
     private var vibrator: Vibrator? = null
@@ -79,7 +78,9 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     private var lastSwitchText: String? = null
     private var lastAppliedZoom = 1f
     private var zoomingIn = false
-    private var wheelAtLimit = false
+    private var rockerActive = false
+    private var rockerAtLimit = false
+    private var lastHapticZoom = 1f
     private var lastTickMs = 0L
     private val slo = Locale.forLanguageTag("sl-SI")
 
@@ -104,7 +105,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
             if (wantStream) Toast.makeText(this, "Dogodek zamenjaš, ko prenos ustaviš.", Toast.LENGTH_SHORT).show()
             else startActivity(android.content.Intent(this, EventsActivity::class.java))
         }
-        zoomWheel = findViewById(R.id.zoomWheel)
+        zoomRocker = findViewById(R.id.zoomRocker)
         vibrator = getSystemService(Vibrator::class.java)
 
         camera = RtmpCamera2(glView, this)
@@ -114,11 +115,11 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
 
         zoom = SmoothZoom(
             apply = { level -> applyZoom(level) },
-            onChanged = { updateZoomLabel() },
+            onChanged = { level -> updateZoomLabel(); if (rockerActive) rockerHaptics(level) },
         )
 
         setupZoomButtons()
-        setupWheel()
+        setupRocker()
         setupPinch()
         setupZoomSpeed()
 
@@ -298,29 +299,38 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         updateZoomLabel()
     }
 
-    private fun setupWheel() {
-        zoomWheel.onTouchStart = {
+    private fun setupRocker() {
+        zoomRocker.onTouchStart = {
             teleSearch = false
             zoom.stop()
-            wheelAtLimit = false
+            rockerActive = true
+            rockerAtLimit = false
+            lastHapticZoom = zoom.current
         }
-        zoomWheel.onSpin = { dyPx -> onWheel(dyPx) }
+        zoomRocker.onDeflection = { d ->
+            zoom.setVelocity(rockerSpeed(d))
+            if (d == 0f) rockerActive = false   // spust: zoom se ustavi takoj
+        }
     }
 
-    private fun onWheel(dyPx: Float) {
-        val dp = dyPx / resources.displayMetrics.density
-        val old = zoom.current
-        val want = old * 2f.pow(dp / settings.wheelDpPerDoubling)
-        val clamped = want.coerceIn(zoom.min, zoom.max)
-        if (want != clamped) {
-            if (!wheelAtLimit) { wheelAtLimit = true; hapticBounce() }
-        } else {
-            wheelAtLimit = false
-        }
-        if (clamped != old) {
-            zoom.setImmediate(clamped)
-            detentHaptics(old, clamped)
-        }
+    /**
+     * Odmik → hitrost (podvojitve/s). Ob sredini mrtvi pas, nato kvadratno naraščanje:
+     * na robu drsnika = nastavljena največja hitrost, čez rob (na gumbih) še hitreje.
+     */
+    private fun rockerSpeed(d: Float): Float {
+        val dead = 0.1f
+        val a = kotlin.math.abs(d)
+        if (a < dead) return 0f
+        val e = (a - dead) / (1f - dead)
+        return Math.signum(d) * settings.rockerMaxSpeed * e * e
+    }
+
+    private fun rockerHaptics(level: Float) {
+        detentHaptics(lastHapticZoom, level)
+        lastHapticZoom = level
+        val atLimit = level <= zoom.min + 1e-4f || level >= zoom.max - 1e-4f
+        if (atLimit && !rockerAtLimit) hapticBounce()
+        rockerAtLimit = atLimit
     }
 
     /** Rahel klik ob vsakih 0,1x, močnejši ob 1x in točki telefota. */
@@ -671,7 +681,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         layout.addView(recQuality)
 
         val wheelSens = SeekBar(this).apply { max = 100; progress = settings.wheelSensitivity }
-        layout.addView(label("Občutljivost kolesa za zoom (levo = počasneje, desno = hitreje)"))
+        layout.addView(label("Največja hitrost drsnika za zoom (levo = počasneje, desno = hitreje)"))
         layout.addView(wheelSens)
         val diag = CheckBox(this).apply {
             text = "Diagnostika kamere na zaslonu"

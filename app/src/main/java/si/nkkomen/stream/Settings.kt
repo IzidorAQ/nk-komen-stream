@@ -39,13 +39,13 @@ class Settings(context: Context) {
         get() = p.getInt("fps", 30)
         set(v) = p.edit().putInt("fps", v).apply()
 
-    /** Občutljivost kolesa za zoom, 0–100 (več = hitrejši zoom na isti poteg). */
+    /** Občutljivost drsnika za zoom, 0–100 (ključ ostane "wheelSens" zaradi združljivosti). */
     var wheelSensitivity: Int
         get() = p.getInt("wheelSens", 50)
         set(v) = p.edit().putInt("wheelSens", v).apply()
 
-    /** Koliko dp potega kolesa podvoji zoom (100 dp pri največji, 500 dp pri najmanjši občutljivosti). */
-    val wheelDpPerDoubling: Float get() = 500f - wheelSensitivity.coerceIn(0, 100) * 4f
+    /** Hitrost zooma na robu drsnika v podvojitvah/s (0,3 pri 0 do 3,0 pri 100). */
+    val rockerMaxSpeed: Float get() = 0.3f + wheelSensitivity.coerceIn(0, 100) / 100f * 2.7f
 
     var showDiagnostics: Boolean
         get() = p.getBoolean("diag", true)

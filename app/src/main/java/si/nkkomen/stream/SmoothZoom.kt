@@ -24,6 +24,11 @@ class SmoothZoom(
     private var running = false
     private var onArrived: (() -> Unit)? = null
 
+    // Način hitrosti (drsnik): zoom se spreminja z dano hitrostjo, dokler je ta različna od 0
+    private var velocityMode = false
+    private var velocityTarget = 0f
+    private var velocity = 0f
+
     /** Hitrost v podvojitvah zooma na sekundo (npr. 0.5 = 1x→2x v 2 s). */
     var doublingsPerSecond = 0.6f
 
@@ -36,6 +41,7 @@ class SmoothZoom(
 
     /** Počasen, zvezen premik do vrednosti (gumba 1x / 5x). [arrived] se pokliče ob prihodu. */
     fun animateTo(value: Float, arrived: (() -> Unit)? = null) {
+        velocityMode = false
         target = value.coerceIn(min, max)
         onArrived = arrived
         if (abs(ln(target.toDouble()) - ln(current.toDouble())) < 1e-4) {
@@ -60,7 +66,32 @@ class SmoothZoom(
         onChanged(v)
     }
 
+    /**
+     * Drsnik: hitrost v podvojitvah na sekundo (+ = približaj, − = oddalji).
+     * Hitrost se mehko prilagaja (≈80 ms), 0 pa zoom ustavi takoj.
+     */
+    fun setVelocity(doublingsPerSec: Float) {
+        if (doublingsPerSec == 0f) {
+            if (velocityMode) stop()
+            return
+        }
+        if (!velocityMode) {
+            stop()
+            velocityMode = true
+            velocity = 0f
+        }
+        velocityTarget = doublingsPerSec
+        if (!running) {
+            running = true
+            lastFrameNs = 0L
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
     fun stop() {
+        velocityMode = false
+        velocityTarget = 0f
+        velocity = 0f
         onArrived = null
         target = current
         running = false
@@ -76,6 +107,19 @@ class SmoothZoom(
         }
         val dt = (frameTimeNanos - lastFrameNs) / 1_000_000_000f
         lastFrameNs = frameTimeNanos
+
+        if (velocityMode) {
+            velocity += (velocityTarget - velocity) * (dt / 0.08f).coerceAtMost(1f)
+            val next = (current * exp(velocity * ln(2.0) * dt).toFloat()).coerceIn(min, max)
+            if (next != current) {
+                current = next
+                target = next
+                apply(current)
+                onChanged(current)
+            }
+            Choreographer.getInstance().postFrameCallback(this)
+            return
+        }
 
         val cur = ln(current.toDouble())
         val tgt = ln(target.toDouble())

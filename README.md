@@ -23,7 +23,8 @@ Android aplikacija (Pixel 10 Pro XL) za prenos nogometnih tekem NK Komen v živo
 ## Zoom (faza 1b)
 Desni rob zaslona, za palec desne roke:
 - **1x** (zgoraj) in **5x** (spodaj) zumirata zvezno s hitrostjo iz drsnika »Hitrost zooma«.
-- Med njima **kolo**: poteg gor = približaj, dol = oddalji. Kolo nima konca, zoom se ustavi le na min/max (rahel odboj). Ob spustu se zoom ustavi takoj (brez vztrajnosti). Rahel klik vsakih 0,1x, močnejši ob 1x in ob točki telefota. Občutljivost: Nastavitve → »Občutljivost kolesa«.
+- Med njima **drsnik** (kot »rocker« na kameri): palec na sredini = zoom miruje, gor = približuje, dol = oddaljuje; dlje od sredine = hitreje. Če palec med drsenjem zaide na gumb 1x ali 5x, se zoom le še pospeši (gumb se ne sproži). Ob spustu se zoom takoj ustavi. Rahel klik vsakih 0,1x, močnejši ob 1x in 4,83x, odboj na min/max. Največjo hitrost (na robu drsnika) nastaviš v Nastavitvah.
+- **Tap** na 1x ali 5x zvezno zumira do 1x oz. 4,83x.
 - Ščip z dvema prstoma deluje kot prej.
 - Zgoraj na sredini: trenutni zoom in aktivna leča, npr. `4,8x · GLAVNA` / `5,0x · TELE`.
 
