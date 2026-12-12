@@ -47,6 +47,16 @@ class Settings(context: Context) {
     /** Hitrost zooma na robu drsnika v podvojitvah/s (0,2 pri 0 do 2,0 pri 100). */
     val rockerMaxSpeed: Float get() = 0.2f + wheelSensitivity.coerceIn(0, 100) / 100f * 1.8f
 
+    /** Točka gumba 5x na tem telefonu (0 = samodejno). */
+    var teleTarget: Float
+        get() = p.getFloat("teleTarget", 0f)
+        set(v) = p.edit().putFloat("teleTarget", v).apply()
+
+    /** Časovni žigi zvoka iz števila vzorcev (proti pokanju). */
+    var audioBufferTs: Boolean
+        get() = p.getBoolean("audioBufTs", true)
+        set(v) = p.edit().putBoolean("audioBufTs", v).apply()
+
     var showDiagnostics: Boolean
         get() = p.getBoolean("diag", true)
         set(v) = p.edit().putBoolean("diag", v).apply()

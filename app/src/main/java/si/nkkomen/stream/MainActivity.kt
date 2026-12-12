@@ -6,9 +6,6 @@ import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.SystemClock
 import android.text.InputType
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
@@ -35,12 +32,13 @@ import com.pedro.library.rtmp.RtmpCamera2
 import com.pedro.library.util.BitrateAdapter
 import com.pedro.library.view.OpenGlView
 import java.util.Locale
+import android.media.MediaRecorder
+import com.pedro.encoder.TimestampMode
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
-import kotlin.math.floor
 
-/** Gumb 5x: točka, kjer Pixel 10 Pro XL pri dobri svetlobi preklopi na telefoto (izmerjeno 4,8x). */
-private const val TELE_TARGET = 4.83f
+/** Pixel 10 Pro (XL) pri dobri svetlobi preklopi na telefoto pri 4,8x (izmerjeno). */
+private const val PIXEL10_TELE = 4.83f
 
 class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback {
 
@@ -63,7 +61,6 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     private lateinit var zoomRocker: ZoomRocker
     private lateinit var scaleDetector: ScaleGestureDetector
     private lateinit var cam: CameraControl
-    private var vibrator: Vibrator? = null
 
     private val main = Handler(Looper.getMainLooper())
     private var bitrateAdapter: BitrateAdapter? = null
@@ -78,10 +75,6 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     private var lastSwitchText: String? = null
     private var lastAppliedZoom = 1f
     private var zoomingIn = false
-    private var rockerActive = false
-    private var rockerAtLimit = false
-    private var lastHapticZoom = 1f
-    private var lastTickMs = 0L
     private val slo = Locale.forLanguageTag("sl-SI")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -106,7 +99,6 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
             else startActivity(android.content.Intent(this, EventsActivity::class.java))
         }
         zoomRocker = findViewById(R.id.zoomRocker)
-        vibrator = getSystemService(Vibrator::class.java)
 
         camera = RtmpCamera2(glView, this)
         glView.holder.addCallback(this)
@@ -115,7 +107,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
 
         zoom = SmoothZoom(
             apply = { level -> applyZoom(level) },
-            onChanged = { level -> updateZoomLabel(); if (rockerActive) rockerHaptics(level) },
+            onChanged = { updateZoomLabel() },
         )
 
         setupZoomButtons()
@@ -172,7 +164,10 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
             if (videoOk) Toast.makeText(this,
                 "Posnetek ${r.label} ni mogoč – snemam v ${q.label} (kot prenos)", Toast.LENGTH_LONG).show()
         }
-        val audioOk = camera.prepareAudio(128 * 1024, 48000, true)
+        // Zvok: mikrofon za video (CAMCORDER); časovni žigi iz števila vzorcev namesto ure,
+        // da ni lukenj/prekrivanj med paketi (pokanje). Nastavljivo zaradi diagnostike.
+        camera.setTimestampMode(TimestampMode.CLOCK, if (settings.audioBufferTs) TimestampMode.BUFFER else TimestampMode.CLOCK)
+        val audioOk = camera.prepareAudio(MediaRecorder.AudioSource.CAMCORDER, 128 * 1024, 48000, true, false, false)
         if (!videoOk || !audioOk) {
             status("Telefon ne podpira ${q.label} @ ${settings.fps} fps", error = true)
         }
@@ -237,6 +232,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         zoom.setRange(range.lower, range.upper)
         cam.ensureAttached()
         zoom.setImmediate(1f.coerceIn(range.lower, range.upper))
+        updateTeleButton()
     }
 
     /** Vsak zoom gre skozi CameraControl (z našim callbackom); rezerva je knjižnica. */
@@ -248,7 +244,20 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
 
     /** Cilj gumba 5x: točka, kjer telefoto snema brez digitalnega zooma (iz goriščnic). */
     /** Cilj gumba 5x: izmerjena točka preklopa na telefoto (Pixel 10 Pro XL, dobra svetloba). */
-    private fun teleTarget(): Float = TELE_TARGET.coerceIn(zoom.min, zoom.max)
+    private fun teleTarget(): Float = (settings.teleTarget.takeIf { it > 0f } ?: autoTeleTarget()).coerceIn(zoom.min, zoom.max)
+
+    /** Privzeta točka za ta telefon: izmerjena za Pixel 10 Pro, sicer izračunana iz leč, sicer 5x. */
+    private fun autoTeleTarget(): Float = when {
+        android.os.Build.MODEL.contains("Pixel 10 Pro", ignoreCase = true) -> PIXEL10_TELE
+        else -> cam.teleNativeRatio?.let { kotlin.math.round(it * 100f) / 100f } ?: 5f
+    }
+
+    /** Napis na gumbu: zaokroženo (4,83 → »5x«, 3,0 → »3x«, 2,6 → »2,6x«). */
+    private fun updateTeleButton() {
+        val v = teleTarget()
+        val r = kotlin.math.round(v)
+        findViewById<TextView>(R.id.btnZoom5).text = if (kotlin.math.abs(v - r) < 0.25f) "${r.toInt()}x" else "${fmt(v, 1)}x"
+    }
 
     private fun activeLens(): CameraControl.Lens = cam.lensOf(cam.state?.activePhysicalId)
 
@@ -303,14 +312,9 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         zoomRocker.onTouchStart = {
             teleSearch = false
             zoom.stop()
-            rockerActive = true
-            rockerAtLimit = false
-            lastHapticZoom = zoom.current
         }
-        zoomRocker.onDeflection = { d ->
-            zoom.setVelocity(rockerSpeed(d))
-            if (d == 0f) rockerActive = false   // spust: zoom se ustavi takoj
-        }
+        // Ob spustu pride odmik 0: zoom se ustavi takoj
+        zoomRocker.onDeflection = { d -> zoom.setVelocity(rockerSpeed(d)) }
     }
 
     /**
@@ -330,42 +334,6 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
             max * (1f + 1.5f * (a - 1f) / (ZoomRocker.MAX_DEFLECTION - 1f))
         }
         return Math.signum(d) * speed
-    }
-
-    private fun rockerHaptics(level: Float) {
-        detentHaptics(lastHapticZoom, level)
-        lastHapticZoom = level
-        val atLimit = level <= zoom.min + 1e-4f || level >= zoom.max - 1e-4f
-        if (atLimit && !rockerAtLimit) hapticBounce()
-        rockerAtLimit = atLimit
-    }
-
-    /** Rahel klik ob vsakih 0,1x, močnejši ob 1x in točki telefota. */
-    private fun detentHaptics(a: Float, b: Float) {
-        val now = SystemClock.uptimeMillis()
-        for (p in listOf(1f, teleTarget())) {
-            if ((a < p) != (b < p)) { hapticStrong(); lastTickMs = now; return }
-        }
-        if (floor(a * 10f + 1e-4f) != floor(b * 10f + 1e-4f) && now - lastTickMs >= 35) {
-            hapticTick(); lastTickMs = now
-        }
-    }
-
-    private fun vibrate(effect: VibrationEffect) {
-        runCatching { vibrator?.takeIf { it.hasVibrator() }?.vibrate(effect) }
-    }
-
-    private fun hapticTick() = vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
-    private fun hapticStrong() = vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK))
-    private fun hapticBounce() {
-        val v = vibrator ?: return
-        if (android.os.Build.VERSION.SDK_INT >= 31 &&
-            v.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_THUD)) {
-            vibrate(VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.5f).compose())
-        } else {
-            vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK))
-        }
     }
 
     private fun fmt(v: Float, decimals: Int) = String.format(slo, "%.${decimals}f", v)
@@ -464,7 +432,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
             append(" · fokus ${CameraControl.diopterToMeters(st.focusDistanceDiopter)} (min $minFocus)")
             append("\nSvetloba: ISO ${st.iso ?: "—"} · $exp")
             append("\nTele: izračunano ${cam.teleNativeRatio?.let { fmt(it, 2) + "x" } ?: "—"}")
-            append(" · cilj 5x = ${fmt(teleTarget(), 2)}x")
+            append(" · cilj gumba = ${fmt(teleTarget(), 2)}x" + if (settings.teleTarget > 0f) " (ročno)" else " (samodejno)")
             if (cam.physical.isNotEmpty()) {
                 append("\nLeče: " + cam.physical.values.sortedBy { it.fovRatio }
                     .joinToString(" · ") { "${it.lens.label} ${fmt(it.fovRatio, 2)}x" })
@@ -690,6 +658,29 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         val wheelSens = SeekBar(this).apply { max = 100; progress = settings.wheelSensitivity }
         layout.addView(label("Največja hitrost drsnika za zoom (levo = počasneje, desno = hitreje)"))
         layout.addView(wheelSens)
+        val autoTele = autoTeleTarget()
+        val teleEdit = EditText(this).apply {
+            hint = "samodejno (${fmt(autoTele, 2)})"
+            inputType = InputType.TYPE_CLASS_TEXT
+            if (settings.teleTarget > 0f) setText(fmt(settings.teleTarget, 2))
+        }
+        val teleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(teleEdit, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(Button(context).apply {
+                text = "Trenutni zoom (${fmt(zoom.current, 2)}x)"
+                isAllCaps = false
+                setOnClickListener { teleEdit.setText(fmt(zoom.current, 2)) }
+            })
+        }
+        layout.addView(label("Gumb 5x – točka telefota na tem telefonu (prazno = samodejno). " +
+            "Počasi zumiraj, dokler se ne pokaže TELE, in pritisni »Trenutni zoom«."))
+        layout.addView(teleRow)
+        val audioTs = CheckBox(this).apply {
+            text = "Gladek zvok (časovni žigi iz vzorcev) – izklopi, če zvok zamuja za sliko"
+            isChecked = settings.audioBufferTs
+        }
+        layout.addView(audioTs)
         val diag = CheckBox(this).apply {
             text = "Diagnostika kamere na zaslonu"
             isChecked = settings.showDiagnostics
@@ -709,6 +700,10 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
                 settings.recordChoice = when (val i = recQuality.selectedItemPosition) { 0 -> REC_AUTO; 1 -> REC_SAME; else -> i - 2 }
                 settings.wheelSensitivity = wheelSens.progress
                 settings.showDiagnostics = diag.isChecked
+                settings.teleTarget = teleEdit.text.toString().trim().replace(',', '.').toFloatOrNull()
+                    ?.takeIf { it > 0f } ?: 0f
+                settings.audioBufferTs = audioTs.isChecked
+                updateTeleButton()
                 if (wantStream) {
                     Toast.makeText(this, "Kakovost se spremeni ob naslednjem prenosu.", Toast.LENGTH_LONG).show()
                 } else if (surfaceReady) {

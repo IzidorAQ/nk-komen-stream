@@ -23,8 +23,8 @@ Android aplikacija (Pixel 10 Pro XL) za prenos nogometnih tekem NK Komen v živo
 ## Zoom (faza 1b)
 Desni rob zaslona, za palec desne roke:
 - **5x** (zgoraj) in **1x** (spodaj) zumirata zvezno s hitrostjo iz drsnika »Hitrost zooma«.
-- Med njima **drsnik** (kot »rocker« na kameri): palec na sredini = zoom miruje, gor = približuje, dol = oddaljuje; dlje od sredine = hitreje. Če palec med drsenjem zaide na gumb 1x ali 5x, se zoom le še pospeši (gumb se ne sproži). Ob spustu se zoom takoj ustavi. Rahel klik vsakih 0,1x, močnejši ob 1x in 4,83x, odboj na min/max. Največjo hitrost (na robu drsnika) nastaviš v Nastavitvah.
-- **Tap** na 1x ali 5x zvezno zumira do 1x oz. 4,83x.
+- Med njima **drsnik** (kot »rocker« na kameri): palec na sredini = zoom miruje, gor = približuje, dol = oddaljuje; dlje od sredine = hitreje. Če palec med drsenjem zaide na gumb 1x ali 5x, se zoom le še pospeši (gumb se ne sproži). Ob spustu se zoom takoj ustavi. Brez haptičnega odziva. Največjo hitrost (na robu drsnika) nastaviš v Nastavitvah.
+- **Tap** na 1x ali 5x zvezno zumira do 1x oz. do točke telefota tega telefona.
 - Ščip z dvema prstoma deluje kot prej.
 - Zgoraj na sredini: trenutni zoom in aktivna leča, npr. `4,8x · GLAVNA` / `5,0x · TELE`.
 
@@ -32,12 +32,13 @@ Desni rob zaslona, za palec desne roke:
 - Aplikacija uporablja logično zadnjo kamero (kamera sama izbira širokokotno/glavno/telefoto lečo glede na zoom). Zoom in diagnostika gresta mimo RootEncoderja neposredno na Camera2 sejo (`CameraControl.kt`), ker knjižnica ne posreduje rezultatov zajema.
 - Levo pod statusom je **diagnostika**: aktivna fizična kamera, zahtevan/dejanski zoom, razpon, način in stanje AF, razdalja ostrenja (in najmanjša za to lečo), ISO in čas osvetlitve, izračunana in naučena točka telefota. **Dotik = ponovno izostri.** Izklop: Nastavitve → »Diagnostika kamere na zaslonu«.
 - V logcat (`adb logcat -s NKKamera`) se ob zagonu izpišejo vse kamere, fizični ID-ji, goriščnice, velikosti senzorjev, razpon `CONTROL_ZOOM_RATIO` in najmanjša razdalja ostrenja; ob vsakem preklopu leče pa ratio, pri katerem se je zgodil.
-- **Gumb 5x** zvezno zumira do **4,83x** – izmerjene točke, kjer Pixel 10 Pro XL pri dobri svetlobi preklopi na telefoto (v obe smeri pri 4,8x). Ob preklopu na telefoto se sproži ponovno ostrenje (AF trigger), nato se nadaljuje neprekinjen AF.
-- **Šibka svetloba:** kamera namerno ostane na glavni leči (večji senzor, manj šuma) do ~9x; pri zmanjševanju nato telefoto obdrži do 4,8x. Gumb 5x se tudi takrat ustavi pri 4,83x in pokaže obvestilo »TELE ni na voljo (šibka svetloba)«.
+- **Gumb 5x** zvezno zumira do **točke telefota**, ki je **nastavljiva za vsak telefon** (Nastavitve → »Gumb 5x – točka telefota«: počasi zumiraj, dokler se ne pokaže TELE, in pritisni »Trenutni zoom«). Prazno = samodejno: na Pixel 10 Pro (XL) izmerjenih 4,83x (preklop v obe smeri pri 4,8x), na drugih telefonih izračunano iz leč, sicer 5x. Napis na gumbu je zaokrožen (npr. 3x na telefonu s 3x telefotom). Ob preklopu na telefoto se sproži ponovno ostrenje (AF trigger), nato se nadaljuje neprekinjen AF.
+- **Šibka svetloba:** kamera namerno ostane na glavni leči (večji senzor, manj šuma) do ~9x; pri zmanjševanju nato telefoto obdrži do 4,8x. Gumb 5x se tudi takrat ustavi na točki telefota in pokaže obvestilo »TELE ni na voljo (šibka svetloba)«.
 - Diagnostika pokaže izračunani »x« vsake leče (iz goriščnic in senzorjev; 1x = leča z največjim senzorjem) in zadnji opaženi preklop (smer ↑/↓).
 - Odprto: če se bo na večernih tekmah izkazalo, da je telefoto (kljub šumu) boljši od povečane glavne leče med 4,8x in 9x, je naslednji korak neposredno odpiranje fizične telefoto kamere (večja predelava, lasten vir kamere za RootEncoder).
 
 ## Rezervni posnetek, stanje telefona, RTMPS (faza 2)
+- **Zvok:** mikrofon za video (`CAMCORDER`), 48 kHz stereo, 128 kb/s. Časovni žigi zvoka se računajo iz števila vzorcev (ne iz ure), kar odpravi pokanje zaradi nepravilnih razmikov med paketi. Če bi zvok med dolgim prenosom začel zamujati ali prehitevati sliko, v Nastavitvah izklopi »Gladek zvok«.
 - **Lokalni posnetek** se začne in konča samodejno skupaj s prenosom (izklop v Nastavitvah). Shrani se kot ena MP4 datoteka v **Galerija → Movies/NK Komen** (`NK_Komen_LLLL-MM-DD_HH-MM-SS.mp4`). Med kratkimi izpadi povezave snemanje teče naprej.
 - **Kakovost posnetka** (Nastavitve): *Samodejno* = stopnjo višje od prenosa (pri prenosu 4K enako kot prenos), *Enako kot prenos* ali fiksno 720p/1080p/1440p/4K. Pri drugačni ločljivosti ima posnetek svoj kodirnik, zato ga prilagodljiv bitrate prenosa ne poslabša. Če telefon dveh kodirnikov ne zmore, aplikacija samodejno snema v kakovosti prenosa in to pove.
 - ⚠️ Če se aplikacija sesuje ali telefon ugasne med snemanjem, je MP4 neberljiv (ena datoteka, brez delitve). Neuspel posnetek Android po 7 dneh sam izbriše.
