@@ -48,7 +48,8 @@ Desni rob zaslona, za palec desne roke:
 Gumb **Dogodek** (zgoraj desno) odpre seznam napovedanih in aktivnih dogodkov na tvojem kanalu.
 - **+ NOV DOGODEK** – naslov se sestavi sam, npr. `Komen : Košana | 13. krog, Primorska članska liga 2026/27 | 29.11.2026`:
   - gumb **Komen DOMA ⇄ V GOSTEH** zamenja vrstni red ekip;
-  - **nasprotnik** in **tekmovanje**: hitri gumbi z že uporabljenimi (dolg pritisk = odstrani) ali vnos s samodokončanjem;
+  - **tekmovanje** (npr. *Primorska članska liga 2026/27*, *Liga MNZ Koper U-13 B 2026/27*): hitri gumbi z že uporabljenimi ali vnos s samodokončanjem. Ob izbiri tekmovanja se nastavijo njegov naslednji krog, zadnja ura, predvajalni seznam in nasprotniki iz tega tekmovanja;
+  - **nasprotnik**: hitri gumbi z nasprotniki izbranega tekmovanja (dolg pritisk = odstrani) ali vnos s samodokončanjem;
   - **krog**: samodejno naslednji za izbrano tekmovanje, gumba −/+, »brez kroga« ali besedilo (npr. *Polfinale*);
   - **datum**: gumbi Danes / Jutri / Sob / Ned ali koledar; **ura** si zapomni zadnjo;
   - naslov je predogled, ki ga lahko ročno popraviš; **Uredi predlogo naslova** spremeni obliko (oznake `{doma} {gostje} {ekipa} {nasprotnik} {krog} {tekmovanje} {datum} {ura}`; prazna polja se izpustijo z ločilom) in ime ekipe.

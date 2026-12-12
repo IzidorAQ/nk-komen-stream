@@ -220,8 +220,9 @@ class EventsActivity : AppCompatActivity() {
             setSelection(items.indexOfFirst { it.first == selected }.coerceAtLeast(0))
         }
 
+        var updateWhenLater: (() -> Unit)? = null
         // ---- Tekma: čim manj tipkanja (zgodovina, gumbi, samodejni naslednji krog) ----
-        val lastT = runCatching { java.time.LocalTime.parse(settings.lastTime) }.getOrDefault(java.time.LocalTime.of(15, 0))
+        val lastT = runCatching { java.time.LocalTime.parse(settings.compTime(settings.lastCompetition) ?: settings.lastTime) }.getOrDefault(java.time.LocalTime.of(15, 0))
         var start = LocalDateTime.now().with(lastT).withSecond(0).withNano(0)
         if (start.isBefore(LocalDateTime.now())) start = start.plusDays(1)
         var home = settings.lastHome
@@ -322,9 +323,42 @@ class EventsActivity : AppCompatActivity() {
             return android.widget.HorizontalScrollView(this).apply { addView(row); isHorizontalScrollBarEnabled = false }
         }
         fun putText(e: EditText, v: String) { e.setText(v); e.setSelection(e.text.length) }
-        competition.setOnItemClickListener { _, _, _, _ ->
-            putText(round, (settings.lastRound(competition.text.toString()) + 1).toString())
+        // Nasprotniki se prikažejo za izbrano tekmovanje
+        val oppChips = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun rebuildOpponents() {
+            val comp = competition.text.toString()
+            val forComp = settings.opponentsFor(comp)
+            oppChips.removeAllViews()
+            if (forComp.isNotEmpty()) oppChips.addView(chipRow(forComp,
+                { putText(opponent, it); opponent.dismissDropDown() }, { settings.forgetOpponent(comp, it) }))
+            opponent.setAdapter(ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line,
+                (forComp + settings.opponents).distinct()))
         }
+        fun selectPlaylist(id: String) {
+            playlist.setSelection(playlists.indexOfFirst { it.first == id }.coerceAtLeast(0))
+        }
+        // Ob izbiri tekmovanja: naslednji krog, njegova ura, predvajalni seznam in nasprotniki
+        var appliedComp = ""
+        fun applyCompetition(c: String) {
+            appliedComp = c.trim().lowercase()
+            putText(round, (settings.lastRound(c) + 1).toString())
+            settings.compTime(c)?.let { t ->
+                runCatching { java.time.LocalTime.parse(t) }.getOrNull()?.let {
+                    start = start.withHour(it.hour).withMinute(it.minute)
+                }
+            }
+            selectPlaylist(settings.compPlaylist(c) ?: settings.tplPlaylist)
+            rebuildOpponents()
+            updateWhenLater?.invoke()
+            refill()
+        }
+        competition.setOnItemClickListener { _, _, _, _ -> applyCompetition(competition.text.toString()) }
+        competition.addTextChangedListener(watcher {
+            val c = competition.text.toString().trim()
+            val known = settings.competitions.firstOrNull { it.equals(c, ignoreCase = true) }
+            if (known != null && c.lowercase() != appliedComp) applyCompetition(c) else rebuildOpponents()
+        })
+        rebuildOpponents()
 
         // Krog: − / polje / +
         fun bumpRound(delta: Int) {
@@ -375,6 +409,8 @@ class EventsActivity : AppCompatActivity() {
             addView(btnTime)
         }
         val btnWhen = btnDate   // za opozorilo "v preteklosti"
+        updateWhenLater = { updateWhen() }
+        appliedComp = competition.text.toString().trim().lowercase()
         updateWhen()
         refill()
 
@@ -388,13 +424,11 @@ class EventsActivity : AppCompatActivity() {
 
         form.addView(btnHome)
         form.addView(label("Nasprotnik")); form.addView(opponent)
-        if (settings.opponents.isNotEmpty()) form.addView(chipRow(settings.opponents,
-            { putText(opponent, it); opponent.dismissDropDown() }, { settings.forgetOpponent(it) }))
+        form.addView(oppChips)
         form.addView(label("Tekmovanje")); form.addView(competition)
         form.addView(chipRow(settings.competitions, { c ->
-            putText(competition, c)
+            putText(competition, c)   // sproži applyCompetition prek watcherja
             competition.dismissDropDown()
-            putText(round, (settings.lastRound(c) + 1).toString())
         }, { settings.forgetCompetition(it) }))
         form.addView(label("Krog")); form.addView(roundRow)
         form.addView(label("Datum in ura")); form.addView(dateRow); form.addView(whenRow)
@@ -423,7 +457,7 @@ class EventsActivity : AppCompatActivity() {
             runCatching { YouTubeApi(auth.token()).listPlaylists() }.onSuccess { pl ->
                 playlists = listOf("" to "— brez —") + pl
                 playlist.adapter = ArrayAdapter(this@EventsActivity, android.R.layout.simple_spinner_dropdown_item, playlists.map { it.second })
-                playlist.setSelection(playlists.indexOfFirst { it.first == settings.tplPlaylist }.coerceAtLeast(0))
+                selectPlaylist(settings.compPlaylist(competition.text.toString()) ?: settings.tplPlaylist)
             }
         }
 
@@ -452,7 +486,9 @@ class EventsActivity : AppCompatActivity() {
                 val playlistV = playlists.getOrNull(playlist.selectedItemPosition)?.first.orEmpty()
                 val tagList = tags.text.split(",").map { it.trim() }.filter { it.isNotEmpty() }
                 // Zapomni si vnose za naslednjič (nasprotnik, tekmovanje, krog, doma/v gosteh, ura)
-                settings.rememberOpponent(opponent.text.toString())
+                settings.rememberOpponent(competition.text.toString(), opponent.text.toString())
+                settings.setCompTime(competition.text.toString(), start.format(fmtTime))
+                settings.setCompPlaylist(competition.text.toString(), playlistV)
                 settings.rememberCompetition(competition.text.toString())
                 settings.lastCompetition = competition.text.toString()
                 round.text.toString().trim().toIntOrNull()?.let { settings.setLastRound(competition.text.toString(), it) }

@@ -118,9 +118,20 @@ class Settings(context: Context) {
     private fun forget(k: String, v: String, def: String = "") =
         putStr(k, history(k, def).filter { it != v }.joinToString("\n"))
 
+    private fun ck(comp: String) = comp.trim().lowercase()
+
+    /** Vsi nasprotniki (za samodokončanje). */
     val opponents: List<String> get() = history("opponents")
-    fun rememberOpponent(v: String) = remember("opponents", v)
-    fun forgetOpponent(v: String) = forget("opponents", v)
+    /** Nasprotniki v tem tekmovanju (hitri gumbi). */
+    fun opponentsFor(comp: String): List<String> = history("opp_" + ck(comp))
+    fun rememberOpponent(comp: String, v: String) { remember("opponents", v); remember("opp_" + ck(comp), v) }
+    fun forgetOpponent(comp: String, v: String) = forget("opp_" + ck(comp), v)
+
+    /** Zadnja ura in predvajalni seznam za tekmovanje (npr. U-13 ob 10:00 v svoj seznam). */
+    fun compTime(comp: String): String? = p.getString("time_" + ck(comp), null)
+    fun setCompTime(comp: String, v: String) = putStr("time_" + ck(comp), v)
+    fun compPlaylist(comp: String): String? = p.getString("pl_" + ck(comp), null)
+    fun setCompPlaylist(comp: String, v: String) = putStr("pl_" + ck(comp), v)
 
     private val defaultComps = "Primorska članska liga 2026/27"
     val competitions: List<String> get() = history("comps", defaultComps)
