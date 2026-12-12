@@ -104,6 +104,10 @@ class Settings(context: Context) {
     var lastHome: Boolean get() = p.getBoolean("lastHome", true); set(v) = p.edit().putBoolean("lastHome", v).apply()
     /** Zadnja uporabljena ura začetka (HH:mm). */
     var lastTime: String get() = str("lastTime", "15:00"); set(v) = putStr("lastTime", v)
+    val hasLastCompetition: Boolean get() = p.contains("lastComp")
+    var historySyncedAt: Long
+        get() = p.getLong("histSync", 0L)
+        set(v) = p.edit().putLong("histSync", v).apply()
     var lastCompetition: String
         get() = str("lastComp", "Primorska članska liga 2026/27")
         set(v) = putStr("lastComp", v.trim())

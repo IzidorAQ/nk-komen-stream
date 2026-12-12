@@ -50,4 +50,60 @@ object TitleBuilder {
         for ((k, v) in values) t = t.replace("{$k}", v)
         return t.trim().trim('|', ',', '–', '-').trim()
     }
+
+    data class Parsed(val opponent: String, val home: Boolean, val round: String, val competition: String)
+
+    /**
+     * Prebere naslov, sestavljen po [template] (tudi različico brez kroga).
+     * Vrne null, če naslov ni v tej obliki ali v njem ni naše ekipe [team].
+     */
+    fun parse(template: String, team: String, title: String): Parsed? {
+        val variants = listOf(
+            template,
+            template.replace("{krog}, ", "").replace(", {krog}", "").replace("{krog}", ""),
+        ).distinct()
+        for (tpl in variants) {
+            val g = matchTemplate(tpl, title) ?: continue
+            val home: Boolean
+            val opponent: String
+            val d = g["doma"]; val a = g["gostje"]
+            when {
+                d != null && a != null && sameTeam(d, team) -> { home = true; opponent = a }
+                d != null && a != null && sameTeam(a, team) -> { home = false; opponent = d }
+                g["nasprotnik"] != null -> { home = true; opponent = g["nasprotnik"]!! }
+                else -> continue
+            }
+            val comp = g["tekmovanje"]?.trim().orEmpty()
+            if (comp.isEmpty() || opponent.isBlank()) continue
+            val round = g["krog"]?.trim().orEmpty().let { r ->
+                Regex("""^(\d+)\.\s*krog$""", RegexOption.IGNORE_CASE).find(r)?.groupValues?.get(1) ?: r
+            }
+            return Parsed(opponent.trim(), home, round, comp)
+        }
+        return null
+    }
+
+    private fun sameTeam(a: String, team: String) =
+        a.trim().equals(team.trim(), ignoreCase = true) ||
+            a.trim().lowercase().removePrefix("nk ").trim() == team.trim().lowercase().removePrefix("nk ").trim()
+
+    /** Predlogo pretvori v regularni izraz: oznake → skupine, ostalo dobesedno (presledki prožni). */
+    private fun matchTemplate(tpl: String, title: String): Map<String, String>? {
+        val names = ArrayList<String>()
+        val sb = StringBuilder("^\\s*")
+        var i = 0
+        val tag = Regex("""\{(\w+)\}""")
+        for (m in tag.findAll(tpl)) {
+            sb.append(literal(tpl.substring(i, m.range.first)))
+            sb.append("(.+?)")
+            names += m.groupValues[1]
+            i = m.range.last + 1
+        }
+        sb.append(literal(tpl.substring(i))).append("\\s*$")
+        val res = Regex(sb.toString()).find(title.trim()) ?: return null
+        return names.mapIndexed { idx, n -> n to res.groupValues[idx + 1] }.toMap()
+    }
+
+    private fun literal(s: String): String =
+        s.split(Regex("""\s+""")).joinToString("\\s*") { if (it.isEmpty()) "" else Regex.escape(it) }
 }

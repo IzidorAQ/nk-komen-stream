@@ -56,6 +56,44 @@ class YouTubeApi(private val token: String) {
         out.sortedBy { it.scheduledStart ?: Instant.MAX }
     }
 
+    /** Vsi prenosi kanala (pretekli, aktivni, napovedani), največ [maxPages]×50. */
+    suspend fun listAllBroadcasts(maxPages: Int = 6): List<Broadcast> = withContext(Dispatchers.IO) {
+        val out = ArrayList<Broadcast>()
+        var token: String? = null
+        var page = 0
+        do {
+            val params = mutableListOf("part" to "id,snippet,status,contentDetails",
+                "broadcastStatus" to "all", "broadcastType" to "all", "maxResults" to "50")
+            token?.let { params += "pageToken" to it }
+            val j = request("GET", "liveBroadcasts", null, params)
+            val items = j.optJSONArray("items") ?: JSONArray()
+            for (i in 0 until items.length()) out += parseBroadcast(items.getJSONObject(i))
+            token = j.optString("nextPageToken").takeIf { it.isNotBlank() }
+            page++
+        } while (token != null && page < maxPages)
+        out
+    }
+
+    /** ID-ji videov v predvajalnem seznamu (največ [maxPages]×50). */
+    suspend fun playlistVideoIds(playlistId: String, maxPages: Int = 4): Set<String> = withContext(Dispatchers.IO) {
+        val out = HashSet<String>()
+        var token: String? = null
+        var page = 0
+        do {
+            val params = mutableListOf("part" to "contentDetails", "playlistId" to playlistId, "maxResults" to "50")
+            token?.let { params += "pageToken" to it }
+            val j = request("GET", "playlistItems", null, params)
+            val items = j.optJSONArray("items") ?: JSONArray()
+            for (i in 0 until items.length()) {
+                items.getJSONObject(i).optJSONObject("contentDetails")?.optString("videoId")
+                    ?.takeIf { it.isNotBlank() }?.let { out += it }
+            }
+            token = j.optString("nextPageToken").takeIf { it.isNotBlank() }
+            page++
+        } while (token != null && page < maxPages)
+        out
+    }
+
     suspend fun getBroadcast(id: String): Broadcast? = withContext(Dispatchers.IO) {
         val j = get("liveBroadcasts", "part" to "id,snippet,status,contentDetails", "id" to id)
         j.optJSONArray("items")?.optJSONObject(0)?.let { parseBroadcast(it) }

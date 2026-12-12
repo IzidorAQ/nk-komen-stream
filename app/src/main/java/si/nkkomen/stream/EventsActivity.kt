@@ -87,7 +87,7 @@ class EventsActivity : AppCompatActivity() {
             setTextColor(Color.WHITE)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         btn("+ NOV DOGODEK") { showCreateForm() }
-        btn("Osveži") { refresh() }
+        btn("Osveži") { refresh(force = true) }
         btn("Brez dogodka") {
             settings.clearEvent()
             Toast.makeText(this, "Prenos bo uporabil ročni ključ iz Nastavitev.", Toast.LENGTH_LONG).show()
@@ -112,10 +112,12 @@ class EventsActivity : AppCompatActivity() {
         refresh()
     }
 
+    private var historyText: String? = null
+
     private fun updateInfo(extra: String? = null) {
         val sel = if (settings.eventId.isBlank()) "Izbran dogodek: — (ročni ključ iz Nastavitev)"
         else "Izbran dogodek: ${settings.eventTitle}"
-        txtInfo.text = if (extra != null) "$sel\n$extra" else sel
+        txtInfo.text = listOfNotNull(sel, historyText, extra).joinToString("\n")
     }
 
     /** Izvede klic z žetonom; napake pokaže v oknu. */
@@ -140,7 +142,20 @@ class EventsActivity : AppCompatActivity() {
         }
     }
 
-    private fun refresh() = ytCall("Nalagam dogodke") { api -> loadEvents(api) }
+    /** Seznam dogodkov + zgodovina tekem s kanala (ob odprtju, ročno ali če je starejša od 10 min). */
+    private fun refresh(force: Boolean = false) = ytCall("Nalagam dogodke") { api ->
+        loadEvents(api)
+        if (force || System.currentTimeMillis() - settings.historySyncedAt > 10 * 60_000L) {
+            updateInfo("Berem zgodovino tekem s kanala ...")
+            historyText = try {
+                val h = ChannelHistory.sync(api, settings)
+                "Zgodovina s kanala: ${h.matches} tekem v ${h.competitions} tekmovanjih" +
+                    if (h.skipped > 0) " (${h.skipped} prenosov z drugačnim naslovom preskočenih)" else ""
+            } catch (e: Exception) {
+                "Zgodovine s kanala ni bilo mogoče prebrati: ${e.message}"
+            }
+        }
+    }
 
     private suspend fun loadEvents(api: YouTubeApi) {
         events = api.listUpcomingAndActive()
