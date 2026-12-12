@@ -22,9 +22,8 @@ Android aplikacija (Pixel 10 Pro XL) za prenos nogometnih tekem NK Komen v živo
 
 ## Zoom (faza 1b)
 Desni rob zaslona, za palec desne roke:
-- **5x** (zgoraj) in **1x** (spodaj) zumirata zvezno s hitrostjo iz drsnika »Hitrost zooma«.
-- Med njima **drsnik** (kot »rocker« na kameri): palec na sredini = zoom miruje, gor = približuje, dol = oddaljuje; dlje od sredine = hitreje. Če palec med drsenjem zaide na gumb 1x ali 5x, se zoom le še pospeši (gumb se ne sproži). Ob spustu se zoom takoj ustavi. Brez haptičnega odziva. Največjo hitrost (na robu drsnika) nastaviš v Nastavitvah.
-- **Tap** na 1x ali 5x zvezno zumira do 1x oz. do točke telefota tega telefona.
+- **Gumbi nad in pod drsnikom** zumirajo zvezno s hitrostjo iz drsnika »Hitrost zooma«. Privzeto zgoraj **5x (telefoto), 2x, 1,8x**, spodaj **1,3x, 1,2x, 1x** (najvišja vrednost na vrhu, 1x na dnu). Spremeniš jih v Nastavitvah: vrednosti od zgoraj navzdol, ločene s presledkom, `T` = točka telefota tega telefona (npr. `T 2 1,8` in `1,3 1,2 1`). Gumba Dogodek in Nastavitve sta zato levo od stolpca za zoom.
+- Med njima **drsnik** (kot »rocker« na kameri): palec na sredini = zoom miruje, gor = približuje, dol = oddaljuje; dlje od sredine = hitreje. Če palec med drsenjem zaide na gumbe, se zoom le še pospeši (gumb se ne sproži). Ob spustu se zoom takoj ustavi. Brez haptičnega odziva. Največjo hitrost (na robu drsnika) nastaviš v Nastavitvah.
 - Ščip z dvema prstoma deluje kot prej.
 - Zgoraj na sredini: trenutni zoom in aktivna leča, npr. `4,8x · GLAVNA` / `5,0x · TELE`.
 

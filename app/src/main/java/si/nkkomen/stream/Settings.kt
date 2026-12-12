@@ -52,6 +52,10 @@ class Settings(context: Context) {
         get() = p.getFloat("teleTarget", 0f)
         set(v) = p.edit().putFloat("teleTarget", v).apply()
 
+    /** Gumbi za zoom nad in pod drsnikom (od zgoraj navzdol), npr. "T 2 1,8"; T = točka telefota. */
+    var zoomPresetsTop: String get() = str("presetsTop", "T 2 1,8"); set(v) = putStr("presetsTop", v.trim())
+    var zoomPresetsBottom: String get() = str("presetsBottom", "1,3 1,2 1"); set(v) = putStr("presetsBottom", v.trim())
+
     /** Časovni žigi zvoka iz števila vzorcev (proti pokanju). */
     var audioBufferTs: Boolean
         get() = p.getBoolean("audioBufTs", true)

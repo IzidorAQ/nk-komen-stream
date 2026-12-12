@@ -70,7 +70,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"
-        android:layout_margin="8dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="104dp"
         android:orientation="horizontal">
 
         <Button
@@ -79,7 +80,7 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
             android:ellipsize="end"
-            android:maxWidth="260dp"
+            android:maxWidth="200dp"
             android:maxLines="1"
             android:text="Dogodek: —" />
 
@@ -90,51 +91,37 @@
             android:text="Nastavitve" />
     </LinearLayout>
 
-    <!-- Upravljalnik zooma desno (za palec): 5x zgoraj, drsnik, 1x spodaj -->
+    <!-- Upravljalnik zooma desno (za palec): gumbi zgoraj, drsnik, gumbi spodaj (nastavljivi) -->
     <LinearLayout
         android:id="@+id/zoomBar"
         android:layout_width="84dp"
         android:layout_height="match_parent"
         android:layout_gravity="end"
-        android:layout_marginTop="64dp"
-        android:layout_marginEnd="12dp"
-        android:layout_marginBottom="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="10dp"
+        android:layout_marginBottom="8dp"
         android:gravity="center_horizontal"
         android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/btnZoom5"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:background="@drawable/btn_zoom"
-            android:text="5x"
-            android:textColor="#FFF"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+        <LinearLayout
+            android:id="@+id/zoomTop"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
 
         <si.nkkomen.stream.ZoomRocker
             android:id="@+id/zoomRocker"
             android:layout_width="76dp"
             android:layout_height="0dp"
-            android:layout_marginTop="10dp"
-            android:layout_marginBottom="10dp"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="6dp"
             android:layout_weight="1" />
 
-        <TextView
-            android:id="@+id/btnZoom1"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:background="@drawable/btn_zoom"
-            android:text="1x"
-            android:textColor="#FFF"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+        <LinearLayout
+            android:id="@+id/zoomBottom"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
     </LinearLayout>
 
     <!-- Spodaj: hitrost zooma + START -->

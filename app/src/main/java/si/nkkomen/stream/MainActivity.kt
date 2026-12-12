@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.SurfaceHolder
@@ -252,24 +253,74 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         else -> cam.teleNativeRatio?.let { kotlin.math.round(it * 100f) / 100f } ?: 5f
     }
 
-    /** Napis na gumbu: zaokroženo (4,83 → »5x«, 3,0 → »3x«, 2,6 → »2,6x«). */
-    private fun updateTeleButton() {
+    /** Gumb telefota: napis zaokrožen (4,83 → »5x«, 3,0 → »3x«, 2,6 → »2,6x«). */
+    private fun teleLabel(): String {
         val v = teleTarget()
         val r = kotlin.math.round(v)
-        findViewById<TextView>(R.id.btnZoom5).text = if (kotlin.math.abs(v - r) < 0.25f) "${r.toInt()}x" else "${fmt(v, 1)}x"
+        return if (kotlin.math.abs(v - r) < 0.25f) "${r.toInt()}x" else "${fmt(v, 1)}x"
+    }
+
+    private fun updateTeleButton() {
+        for (b in teleButtons) b.text = teleLabel()
+    }
+
+    private val teleButtons = ArrayList<TextView>()
+
+    /** Vrednost iz nastavitev: "T" = telefoto (null), sicer število (vejica ali pika). */
+    private fun parsePresets(text: String): List<Float?> =
+        text.split(Regex("[\\s;]+")).map { it.trim().removeSuffix("x").removeSuffix("X") }
+            .filter { it.isNotEmpty() }
+            .map<String, Float?> { t ->
+                if (t.equals("T", true) || t.equals("TELE", true)) null   // telefoto
+                else t.replace(',', '.').toFloatOrNull()?.takeIf { it > 0f } ?: Float.NaN
+            }
+            .filter { it == null || !it.isNaN() }   // neveljavne vrednosti izpusti
+
+    /** Zgradi gumbe nad in pod drsnikom iz nastavitev. */
+    private fun buildPresetButtons() {
+        teleButtons.clear()
+        val d = resources.displayMetrics.density
+        fun fill(containerId: Int, text: String) {
+            val box = findViewById<LinearLayout>(containerId)
+            box.removeAllViews()
+            for (v in parsePresets(text)) {
+                val b = TextView(this).apply {
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    textSize = 17f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    setBackgroundResource(R.drawable.btn_preset)
+                    isClickable = true
+                    text = if (v == null) teleLabel() else "${fmtPreset(v)}x"
+                    setOnClickListener {
+                        teleSearch = false
+                        if (v == null) zoom.animateTo(teleTarget()) { onTeleTargetReached() }
+                        else zoom.animateTo(v)
+                    }
+                }
+                if (v == null) teleButtons += b
+                box.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (46 * d).toInt())
+                    .apply { setMargins((4 * d).toInt(), (3 * d).toInt(), (4 * d).toInt(), (3 * d).toInt()) })
+            }
+        }
+        fill(R.id.zoomTop, settings.zoomPresetsTop)
+        fill(R.id.zoomBottom, settings.zoomPresetsBottom)
+    }
+
+    /** 2 → "2", 1.8 → "1,8", 1.25 → "1,25". */
+    private fun fmtPreset(v: Float): String {
+        val r2 = kotlin.math.round(v * 100f) / 100f
+        return when {
+            r2 == kotlin.math.round(r2) -> r2.toInt().toString()
+            kotlin.math.round(r2 * 10f) / 10f == r2 -> fmt(r2, 1)
+            else -> fmt(r2, 2)
+        }
     }
 
     private fun activeLens(): CameraControl.Lens = cam.lensOf(cam.state?.activePhysicalId)
 
     private fun setupZoomButtons() {
-        findViewById<TextView>(R.id.btnZoom1).setOnClickListener {
-            teleSearch = false
-            zoom.animateTo(1f)
-        }
-        findViewById<TextView>(R.id.btnZoom5).setOnClickListener {
-            teleSearch = false
-            zoom.animateTo(teleTarget()) { onTeleTargetReached() }
-        }
+        buildPresetButtons()
         txtDiag.setOnClickListener {
             cam.refocus()
             Toast.makeText(this, "Ostrim ...", Toast.LENGTH_SHORT).show()
@@ -676,6 +727,12 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         layout.addView(label("Gumb 5x – točka telefota na tem telefonu (prazno = samodejno). " +
             "Počasi zumiraj, dokler se ne pokaže TELE, in pritisni »Trenutni zoom«."))
         layout.addView(teleRow)
+        val presetsTop = EditText(this).apply { setText(settings.zoomPresetsTop); inputType = InputType.TYPE_CLASS_TEXT }
+        val presetsBottom = EditText(this).apply { setText(settings.zoomPresetsBottom); inputType = InputType.TYPE_CLASS_TEXT }
+        layout.addView(label("Gumbi za zoom NAD drsnikom (od zgoraj navzdol, ločeni s presledkom; T = telefoto)"))
+        layout.addView(presetsTop)
+        layout.addView(label("Gumbi za zoom POD drsnikom (od zgoraj navzdol)"))
+        layout.addView(presetsBottom)
         val audioTs = CheckBox(this).apply {
             text = "Gladek zvok (časovni žigi iz vzorcev) – izklopi, če zvok zamuja za sliko"
             isChecked = settings.audioBufferTs
@@ -703,7 +760,9 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
                 settings.teleTarget = teleEdit.text.toString().trim().replace(',', '.').toFloatOrNull()
                     ?.takeIf { it > 0f } ?: 0f
                 settings.audioBufferTs = audioTs.isChecked
-                updateTeleButton()
+                settings.zoomPresetsTop = presetsTop.text.toString()
+                settings.zoomPresetsBottom = presetsBottom.text.toString()
+                buildPresetButtons()
                 if (wantStream) {
                     Toast.makeText(this, "Kakovost se spremeni ob naslednjem prenosu.", Toast.LENGTH_LONG).show()
                 } else if (surfaceReady) {
