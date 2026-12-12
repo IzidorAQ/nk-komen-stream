@@ -93,11 +93,43 @@ class Settings(context: Context) {
     private fun str(k: String, def: String) = p.getString(k, def)!!
     private fun putStr(k: String, v: String) = p.edit().putString(k, v).apply()
 
-    /** Predloga za nove dogodke. {nasprotnik} in {datum} se zamenjata. */
-    var tplTitle: String get() = str("tplTitle", "NK Komen – {nasprotnik}"); set(v) = putStr("tplTitle", v)
+    /** Predloga za nove dogodke; oznake glej TitleBuilder. */
+    var tplTitle: String get() = str("tplTitle", TitleBuilder.DEFAULT_TITLE); set(v) = putStr("tplTitle", v)
     var tplDescription: String
-        get() = str("tplDesc", "Prenos tekme NK Komen – {nasprotnik} v živo ({datum}).")
+        get() = str("tplDesc", TitleBuilder.DEFAULT_DESCRIPTION)
         set(v) = putStr("tplDesc", v)
+
+    /** Ime naše ekipe v naslovu. */
+    var teamName: String get() = str("teamName", "Komen"); set(v) = putStr("teamName", v.trim())
+    var lastHome: Boolean get() = p.getBoolean("lastHome", true); set(v) = p.edit().putBoolean("lastHome", v).apply()
+    /** Zadnja uporabljena ura začetka (HH:mm). */
+    var lastTime: String get() = str("lastTime", "15:00"); set(v) = putStr("lastTime", v)
+    var lastCompetition: String
+        get() = str("lastComp", "Primorska članska liga 2026/27")
+        set(v) = putStr("lastComp", v.trim())
+
+    /** Zgodovina (najnovejše prvo), shranjena kot vrstice. */
+    private fun history(k: String, def: String = "") = str(k, def).split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+    private fun remember(k: String, v: String, def: String = "") {
+        val t = v.trim()
+        if (t.isEmpty()) return
+        putStr(k, (listOf(t) + history(k, def).filter { !it.equals(t, ignoreCase = true) }).take(40).joinToString("\n"))
+    }
+    private fun forget(k: String, v: String, def: String = "") =
+        putStr(k, history(k, def).filter { it != v }.joinToString("\n"))
+
+    val opponents: List<String> get() = history("opponents")
+    fun rememberOpponent(v: String) = remember("opponents", v)
+    fun forgetOpponent(v: String) = forget("opponents", v)
+
+    private val defaultComps = "Primorska članska liga 2026/27"
+    val competitions: List<String> get() = history("comps", defaultComps)
+    fun rememberCompetition(v: String) = remember("comps", v, defaultComps)
+    fun forgetCompetition(v: String) = forget("comps", v, defaultComps)
+
+    /** Zadnji krog za tekmovanje (za samodejni naslednji krog). */
+    fun lastRound(comp: String): Int = p.getInt("round_" + comp.trim().lowercase(), 0)
+    fun setLastRound(comp: String, round: Int) = p.edit().putInt("round_" + comp.trim().lowercase(), round).apply()
     var tplPrivacy: String get() = str("tplPrivacy", "public"); set(v) = putStr("tplPrivacy", v)
     var tplCategory: String get() = str("tplCategory", "17"); set(v) = putStr("tplCategory", v)
     var tplLatency: String get() = str("tplLatency", "normal"); set(v) = putStr("tplLatency", v)

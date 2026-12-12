@@ -52,7 +52,9 @@ class EventsActivity : AppCompatActivity() {
     private val slo = Locale.forLanguageTag("sl-SI")
     private val zone = ZoneId.systemDefault()
     private val fmtDateTime = DateTimeFormatter.ofPattern("EEE d. M. yyyy 'ob' HH:mm", slo)
-    private val fmtDate = DateTimeFormatter.ofPattern("d. M. yyyy", slo)
+    private val fmtTitleDate = DateTimeFormatter.ofPattern("dd.MM.yyyy", slo)
+    private val fmtShortDate = DateTimeFormatter.ofPattern("d. M.", slo)
+    private val fmtTime = DateTimeFormatter.ofPattern("HH:mm", slo)
 
     // Izbira slike za thumbnail (obrazec jo nastavi prek tega callbacka)
     private var onThumbnailPicked: ((Uri?) -> Unit)? = null
@@ -218,15 +220,38 @@ class EventsActivity : AppCompatActivity() {
             setSelection(items.indexOfFirst { it.first == selected }.coerceAtLeast(0))
         }
 
-        var start = LocalDateTime.now().plusHours(1).withMinute(0).withSecond(0).withNano(0)
+        // ---- Tekma: čim manj tipkanja (zgodovina, gumbi, samodejni naslednji krog) ----
+        val lastT = runCatching { java.time.LocalTime.parse(settings.lastTime) }.getOrDefault(java.time.LocalTime.of(15, 0))
+        var start = LocalDateTime.now().with(lastT).withSecond(0).withNano(0)
+        if (start.isBefore(LocalDateTime.now())) start = start.plusDays(1)
+        var home = settings.lastHome
 
-        val opponent = EditText(this).apply { hint = "npr. NK Kras"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS }
+        val btnHome = Button(this)
+        val opponent = android.widget.AutoCompleteTextView(this).apply {
+            hint = "Nasprotnik (npr. Košana)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            threshold = 1
+            setAdapter(ArrayAdapter(context, android.R.layout.simple_dropdown_item_1line, settings.opponents))
+        }
+        val competition = android.widget.AutoCompleteTextView(this).apply {
+            hint = "Tekmovanje"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            threshold = 1
+            setText(settings.lastCompetition)
+            setAdapter(ArrayAdapter(context, android.R.layout.simple_dropdown_item_1line, settings.competitions))
+        }
+        val round = EditText(this).apply {
+            hint = "npr. 13 ali Polfinale"
+            inputType = InputType.TYPE_CLASS_TEXT
+            gravity = Gravity.CENTER
+            val next = settings.lastRound(settings.lastCompetition) + 1
+            setText(next.toString())
+        }
         val title = EditText(this).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
         val desc = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             minLines = 3
         }
-        val btnWhen = Button(this)
         val privacy = spinner(YouTubeApi.PRIVACY, settings.tplPrivacy)
         val category = spinner(YouTubeApi.CATEGORIES, settings.tplCategory)
         val latency = spinner(YouTubeApi.LATENCY, settings.tplLatency)
@@ -243,13 +268,19 @@ class EventsActivity : AppCompatActivity() {
         var titleEdited = false
         var descEdited = false
         var programmatic = false
-        fun fill(tpl: String) = tpl
-            .replace("{nasprotnik}", opponent.text.toString().trim().ifBlank { "…" })
-            .replace("{datum}", start.format(fmtDate))
+        fun match() = TitleBuilder.Match(
+            team = settings.teamName,
+            opponent = opponent.text.toString(),
+            home = home,
+            round = round.text.toString(),
+            competition = competition.text.toString(),
+            date = start.format(fmtTitleDate),
+            time = start.format(fmtTime),
+        )
         fun refill() {
             programmatic = true
-            if (!titleEdited) title.setText(fill(settings.tplTitle))
-            if (!descEdited) desc.setText(fill(settings.tplDescription))
+            if (!titleEdited) title.setText(TitleBuilder.build(settings.tplTitle, match()))
+            if (!descEdited) desc.setText(TitleBuilder.build(settings.tplDescription, match()))
             programmatic = false
         }
         fun watcher(onEdit: () -> Unit) = object : TextWatcher {
@@ -258,18 +289,92 @@ class EventsActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) { if (!programmatic) onEdit() }
         }
         opponent.addTextChangedListener(watcher { refill() })
+        round.addTextChangedListener(watcher { refill() })
+        competition.addTextChangedListener(watcher { refill() })
         title.addTextChangedListener(watcher { titleEdited = true })
         desc.addTextChangedListener(watcher { descEdited = true })
 
-        fun updateWhen() { btnWhen.text = "Začetek: " + start.format(fmtDateTime) }
-        btnWhen.setOnClickListener {
-            DatePickerDialog(this, { _, y, m, day ->
-                TimePickerDialog(this, { _, h, min ->
-                    start = LocalDateTime.of(y, m + 1, day, h, min)
-                    updateWhen(); refill()
-                }, start.hour, start.minute, true).show()
-            }, start.year, start.monthValue - 1, start.dayOfMonth).show()
+        fun updateHome() {
+            btnHome.text = if (home) "${settings.teamName} DOMA  ⇄" else "${settings.teamName} V GOSTEH  ⇄"
         }
+        btnHome.setOnClickListener { home = !home; updateHome(); refill() }
+        updateHome()
+
+        // Vrstica hitrih gumbov (zgodovina); dolg pritisk = odstrani iz zgodovine
+        fun chipRow(items: List<String>, onPick: (String) -> Unit, onForget: ((String) -> Unit)?): View {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (item in items) {
+                row.addView(Button(this).apply {
+                    text = item
+                    isAllCaps = false
+                    textSize = 13f
+                    minHeight = 0; minimumHeight = 0
+                    setOnClickListener { onPick(item) }
+                    if (onForget != null) setOnLongClickListener {
+                        onForget(item)
+                        row.removeView(this)
+                        Toast.makeText(this@EventsActivity, "»$item« odstranjen iz seznama", Toast.LENGTH_SHORT).show()
+                        true
+                    }
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { marginEnd = pad / 3 })
+            }
+            return android.widget.HorizontalScrollView(this).apply { addView(row); isHorizontalScrollBarEnabled = false }
+        }
+        fun putText(e: EditText, v: String) { e.setText(v); e.setSelection(e.text.length) }
+        competition.setOnItemClickListener { _, _, _, _ ->
+            putText(round, (settings.lastRound(competition.text.toString()) + 1).toString())
+        }
+
+        // Krog: − / polje / +
+        fun bumpRound(delta: Int) {
+            val n = round.text.toString().trim().toIntOrNull() ?: 0
+            putText(round, (n + delta).coerceAtLeast(1).toString())
+        }
+        val roundRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(Button(context).apply { text = "−"; setOnClickListener { bumpRound(-1) } })
+            addView(round, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(Button(context).apply { text = "+"; setOnClickListener { bumpRound(1) } })
+            addView(Button(context).apply {
+                text = "brez kroga"; isAllCaps = false
+                setOnClickListener { putText(round, "") }
+            })
+        }
+
+        // Datum: hitri gumbi + izbira; ura posebej
+        val btnDate = Button(this)
+        val btnTime = Button(this)
+        fun updateWhen() {
+            btnDate.text = start.format(fmtDateTime).substringBefore(" ob")
+            btnTime.text = "Ura " + start.format(fmtTime)
+        }
+        fun setDate(date: java.time.LocalDate) { start = start.with(date); updateWhen(); refill() }
+        val today = java.time.LocalDate.now()
+        fun nextDow(dow: java.time.DayOfWeek) = today.with(java.time.temporal.TemporalAdjusters.nextOrSame(dow))
+        val dateChoices = listOf(
+            "Danes" to today,
+            "Jutri" to today.plusDays(1),
+            "Sob " + nextDow(java.time.DayOfWeek.SATURDAY).format(fmtShortDate) to nextDow(java.time.DayOfWeek.SATURDAY),
+            "Ned " + nextDow(java.time.DayOfWeek.SUNDAY).format(fmtShortDate) to nextDow(java.time.DayOfWeek.SUNDAY),
+        )
+        val dateRow = chipRow(dateChoices.map { it.first }, { label -> dateChoices.first { it.first == label }.second.let(::setDate) }, null)
+        btnDate.setOnClickListener {
+            DatePickerDialog(this, { _, y, m, day -> setDate(java.time.LocalDate.of(y, m + 1, day)) },
+                start.year, start.monthValue - 1, start.dayOfMonth).show()
+        }
+        btnTime.setOnClickListener {
+            TimePickerDialog(this, { _, h, min ->
+                start = start.withHour(h).withMinute(min); updateWhen(); refill()
+            }, start.hour, start.minute, true).show()
+        }
+        val whenRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(btnDate, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(btnTime)
+        }
+        val btnWhen = btnDate   // za opozorilo "v preteklosti"
         updateWhen()
         refill()
 
@@ -281,10 +386,24 @@ class EventsActivity : AppCompatActivity() {
             pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
 
+        form.addView(btnHome)
         form.addView(label("Nasprotnik")); form.addView(opponent)
-        form.addView(label("Naslov")); form.addView(title)
+        if (settings.opponents.isNotEmpty()) form.addView(chipRow(settings.opponents,
+            { putText(opponent, it); opponent.dismissDropDown() }, { settings.forgetOpponent(it) }))
+        form.addView(label("Tekmovanje")); form.addView(competition)
+        form.addView(chipRow(settings.competitions, { c ->
+            putText(competition, c)
+            competition.dismissDropDown()
+            putText(round, (settings.lastRound(c) + 1).toString())
+        }, { settings.forgetCompetition(it) }))
+        form.addView(label("Krog")); form.addView(roundRow)
+        form.addView(label("Datum in ura")); form.addView(dateRow); form.addView(whenRow)
+        form.addView(label("Naslov (predogled – lahko ga urediš)")); form.addView(title)
+        form.addView(Button(this).apply {
+            text = "Uredi predlogo naslova"; isAllCaps = false
+            setOnClickListener { editTemplate { titleEdited = false; descEdited = false; updateHome(); refill() } }
+        })
         form.addView(label("Opis")); form.addView(desc)
-        form.addView(btnWhen)
         form.addView(btnThumb)
         form.addView(label("Zasebnost")); form.addView(privacy)
         form.addView(label("Kategorija")); form.addView(category)
@@ -316,7 +435,7 @@ class EventsActivity : AppCompatActivity() {
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                if (opponent.text.isBlank() && title.text.contains("…")) {
+                if (opponent.text.isBlank()) {
                     opponent.error = "Vpiši nasprotnika"
                     return@setOnClickListener
                 }
@@ -332,6 +451,13 @@ class EventsActivity : AppCompatActivity() {
                 val latencyV = YouTubeApi.LATENCY[latency.selectedItemPosition].first
                 val playlistV = playlists.getOrNull(playlist.selectedItemPosition)?.first.orEmpty()
                 val tagList = tags.text.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                // Zapomni si vnose za naslednjič (nasprotnik, tekmovanje, krog, doma/v gosteh, ura)
+                settings.rememberOpponent(opponent.text.toString())
+                settings.rememberCompetition(competition.text.toString())
+                settings.lastCompetition = competition.text.toString()
+                round.text.toString().trim().toIntOrNull()?.let { settings.setLastRound(competition.text.toString(), it) }
+                settings.lastHome = home
+                settings.lastTime = start.format(fmtTime)
                 if (saveTpl.isChecked) {
                     settings.tplPrivacy = privacyV
                     settings.tplCategory = categoryV
@@ -365,6 +491,36 @@ class EventsActivity : AppCompatActivity() {
             }
         }
         dialog.show()
+    }
+
+    /** Urejanje predloge naslova/opisa in imena ekipe. */
+    private fun editTemplate(onSaved: () -> Unit) {
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val l = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
+        fun label(t: String) = TextView(this).apply { text = t; setPadding(0, pad / 2, 0, 0) }
+        val team = EditText(this).apply { setText(settings.teamName) }
+        val t = EditText(this).apply { setText(settings.tplTitle) }
+        val dsc = EditText(this).apply { setText(settings.tplDescription); minLines = 2 }
+        l.addView(label("Ime naše ekipe")); l.addView(team)
+        l.addView(label("Predloga naslova")); l.addView(t)
+        l.addView(label("Predloga opisa")); l.addView(dsc)
+        l.addView(label("Oznake: ${TitleBuilder.LEGEND}\nPrazna polja se izpustijo skupaj z ločilom.").apply { alpha = 0.7f })
+        AlertDialog.Builder(this)
+            .setTitle("Predloga naslova")
+            .setView(ScrollView(this).apply { addView(l) })
+            .setPositiveButton("Shrani") { _, _ ->
+                settings.teamName = team.text.toString().ifBlank { "Komen" }
+                settings.tplTitle = t.text.toString().ifBlank { TitleBuilder.DEFAULT_TITLE }
+                settings.tplDescription = dsc.text.toString()
+                onSaved()
+            }
+            .setNeutralButton("Privzeto") { _, _ ->
+                settings.tplTitle = TitleBuilder.DEFAULT_TITLE
+                settings.tplDescription = TitleBuilder.DEFAULT_DESCRIPTION
+                onSaved()
+            }
+            .setNegativeButton("Prekliči", null)
+            .show()
     }
 
     private fun onCreated(id: String, title: String, warnings: List<String>) {

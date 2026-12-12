@@ -46,7 +46,13 @@ Desni rob zaslona, za palec desne roke:
 
 ## YouTube dogodki (faza 3)
 Gumb **Dogodek** (zgoraj desno) odpre seznam napovedanih in aktivnih dogodkov na tvojem kanalu.
-- **+ NOV DOGODEK**: nasprotnik, naslov in opis (samodejno iz predloge, `{nasprotnik}` in `{datum}`), začetek, thumbnail (slika se obreže na 1280×720), zasebnost, kategorija (privzeto Šport), zamik (normalen / nizek / zelo nizek), oznake, predvajalni seznam, DVR, »namenjeno otrokom«. Nastavitve se shranijo kot privzete za naslednjič.
+- **+ NOV DOGODEK** – naslov se sestavi sam, npr. `Komen : Košana | 13. krog, Primorska članska liga 2026/27 | 29.11.2026`:
+  - gumb **Komen DOMA ⇄ V GOSTEH** zamenja vrstni red ekip;
+  - **nasprotnik** in **tekmovanje**: hitri gumbi z že uporabljenimi (dolg pritisk = odstrani) ali vnos s samodokončanjem;
+  - **krog**: samodejno naslednji za izbrano tekmovanje, gumba −/+, »brez kroga« ali besedilo (npr. *Polfinale*);
+  - **datum**: gumbi Danes / Jutri / Sob / Ned ali koledar; **ura** si zapomni zadnjo;
+  - naslov je predogled, ki ga lahko ročno popraviš; **Uredi predlogo naslova** spremeni obliko (oznake `{doma} {gostje} {ekipa} {nasprotnik} {krog} {tekmovanje} {datum} {ura}`; prazna polja se izpustijo z ločilom) in ime ekipe.
+- Ostale nastavitve dogodka: opis (iz predloge), thumbnail (slika se obreže na 1280×720), zasebnost, kategorija (privzeto Šport), zamik (normalen / nizek / zelo nizek), oznake, predvajalni seznam, DVR, »namenjeno otrokom«. Nastavitve se shranijo kot privzete za naslednjič.
 - Dogodek se ustvari s **samodejnim zagonom** (gre v živo, ko pritisneš ZAČNI PRENOS) in **brez samodejne ustavitve** (izpad povezave ga ne konča).
 - **Dotik na dogodek** → *Izberi za prenos* (aplikacija ga poveže s svojim pretokom »NK Komen Stream (aplikacija)«, ki ga ustvari ob prvi uporabi, s spremenljivo ločljivostjo do 4K), *Odpri v Studiu*, *Odpri na YouTubu*, *Izbriši*.
 - Ob **USTAVI** aplikacija vpraša, ali naj dogodek zaključi na YouTubu (ali le prekine, da lahko nadaljuješ).
