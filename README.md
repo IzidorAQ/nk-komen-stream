@@ -72,6 +72,15 @@ Gumb **Dogodek** (zgoraj desno) odpre seznam napovedanih in aktivnih dogodkov na
    → Create. (Ničesar ni treba kopirati v aplikacijo.)
 5. V aplikaciji: **Dogodek → Osveži** → izberi Google račun in YouTube kanal → potrdi dostop.
 
+### Objava aplikacije (da prijava ne poteče vsakih 7 dni)
+Domača stran in politika zasebnosti sta v mapi `docs/` (GitHub Pages):
+- domača stran: <https://izidoraq.github.io/nk-komen-stream/>
+- politika zasebnosti: <https://izidoraq.github.io/nk-komen-stream/privacy.html>
+
+1. GitHub → repozitorij → **Settings → Pages** → *Build and deployment*: Source **Deploy from a branch**, Branch **main**, mapa **/docs** → Save. Po 1–2 minutah sta strani dosegljivi.
+2. Google Cloud → **Google Auth Platform → Branding**: *Application home page* = domača stran, *Application privacy policy link* = politika zasebnosti; pod *Authorised domains* dodaj `izidoraq.github.io`. **Logotipa ne nalagaj** (sproži obvezno preverjanje). → Save.
+3. **Audience → Publish app** → potrdi (»In production«). Preverjanja ni treba oddati.
+
 Dnevna omejitev API je 10.000 enot (ustvarjanje dogodka ≈ 150–200), kar zadošča za več dogodkov na dan.
 
 ## Gradnja
