@@ -280,10 +280,10 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     private fun buildPresetButtons() {
         teleButtons.clear()
         val d = resources.displayMetrics.density
-        fun fill(containerId: Int, text: String) {
+        fun fill(containerId: Int, spec: String) {
             val box = findViewById<LinearLayout>(containerId)
             box.removeAllViews()
-            for (v in parsePresets(text)) {
+            for (v in parsePresets(spec)) {
                 val b = TextView(this).apply {
                     gravity = Gravity.CENTER
                     setTextColor(Color.WHITE)
