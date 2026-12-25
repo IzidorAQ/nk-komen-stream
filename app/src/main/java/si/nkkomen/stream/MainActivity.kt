@@ -715,6 +715,17 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
             setSelection(FPS_OPTIONS.indexOf(settings.fps).coerceAtLeast(0))
         }
 
+        layout.addView(Button(this).apply {
+            text = "Preveri internet in priporoči kakovost"
+            isAllCaps = false
+            setOnClickListener {
+                showSpeedTest { a ->
+                    quality.setSelection(a.qualityIndex)
+                    fps.setSelection(FPS_OPTIONS.indexOf(a.fps).coerceAtLeast(0))
+                    Toast.makeText(context, "Izbrano: ${QUALITIES[a.qualityIndex].label}, ${a.fps} fps. Potrdi s »Shrani«.", Toast.LENGTH_LONG).show()
+                }
+            }
+        })
         layout.addView(label("Strežnik (RTMP)"))
         layout.addView(server)
         layout.addView(label("YouTube stream ključ (YouTube Studio → Ustvari → Prenos v živo)"))
@@ -809,6 +820,104 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
             }
             .setNegativeButton("Prekliči", null)
             .show()
+    }
+
+    // ---------------- Preizkus povezave ----------------
+
+    private fun showSpeedTest(onApply: (SpeedTest.Advice) -> Unit) {
+        if (wantStream) {
+            Toast.makeText(this, "Med prenosom ne – meritev bi mu vzela povezavo.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val net = SpeedTest.networkName(this)
+        if (net == null) {
+            Toast.makeText(this, "Ni internetne povezave.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val info = TextView(this).apply {
+            textSize = 17f
+            text = "Povezava: $net\n\nMeritev traja približno 15 sekund in porabi do 75 MB podatkov. " +
+                "Naredi jo na mestu snemanja, najbolje malo pred tekmo."
+        }
+        val bar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            visibility = android.view.View.INVISIBLE
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Preizkus internetne povezave")
+            .setView(android.widget.ScrollView(this).apply {
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(pad, pad / 2, pad, 0)
+                    addView(info)
+                    addView(bar)
+                })
+            })
+            .setPositiveButton("Začni", null)
+            .setNegativeButton("Zapri", null)
+            .setCancelable(false)
+            .create()
+        dialog.show()
+        val action = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        var job: kotlinx.coroutines.Job? = null
+        dialog.setOnDismissListener { job?.cancel() }
+
+        fun start() {
+            action.isEnabled = false
+            bar.progress = 0
+            bar.visibility = android.view.View.VISIBLE
+            info.text = "Merim ($net) ..."
+            job = lifecycleScope.launch {
+                try {
+                    val r = SpeedTest.run { part, mbps ->
+                        runOnUiThread {
+                            if (job?.isActive == true) {
+                                bar.progress = (part * 100).toInt()
+                                info.text = "Merim ($net) ...\n\nNalaganje: ${fmt(mbps.toFloat(), 1)} Mb/s"
+                            }
+                        }
+                    }
+                    val a = SpeedTest.advise(r.stable)
+                    info.text = speedText(net, r, a)
+                    if (a.level == SpeedTest.Level.BAD) {
+                        action.text = "Ponovi"
+                    } else {
+                        action.text = "Uporabi priporočilo"
+                        action.setOnClickListener { onApply(a); dialog.dismiss() }
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    info.text = "Meritev ni uspela: ${e.message}\n\nPreveri povezavo in poskusi znova."
+                    action.text = "Ponovi"
+                }
+                bar.visibility = android.view.View.INVISIBLE
+                action.isEnabled = true
+            }
+        }
+        action.setOnClickListener { start() }
+    }
+
+    private fun speedText(net: String, r: SpeedTest.Result, a: SpeedTest.Advice): String {
+        fun mb(v: Double) = if (v >= SpeedTest.CAP_MBPS * 0.95) "${SpeedTest.CAP_MBPS} ali več" else fmt(v.toFloat(), 1)
+        val q = QUALITIES[a.qualityIndex]
+        val now = settings.quality
+        return buildString {
+            append(when (a.level) {
+                SpeedTest.Level.OK -> "✓ Priporočilo: ${q.label}, ${a.fps} fps"
+                SpeedTest.Level.WEAK -> "⚠ Šibka povezava: ${q.label}, ${a.fps} fps. Slika bo občasno slabša, možne so prekinitve."
+                SpeedTest.Level.BAD -> "✗ Povezava je prešibka za zanesljiv prenos. Poskusi drugo omrežje ali drugo mesto."
+            })
+            append("\n\nNalaganje: stabilno ${mb(r.stable)} Mb/s, povprečje ${mb(r.average)} Mb/s")
+            append("\nPovezava: $net")
+            r.pingMs?.let { append(" · odzivnost $it ms") }
+            append(" · porabljeno ${r.usedMb} MB")
+            if (r.stable < r.average * 0.6) append("\n⚠ Hitrost močno niha – izberi raje stopnjo nižje.")
+            append("\n\nTrenutno nastavljeno: ${now.label} (potrebuje ${fmt(SpeedTest.needed(now).toFloat(), 1)} Mb/s) – ")
+            append(if (r.stable >= SpeedTest.needed(now)) "ustreza." else "prezahtevno za to povezavo.")
+            append("\n\nOb polnem igrišču je mobilno omrežje lahko počasnejše kot med meritvijo.")
+        }
     }
 
     // ---------------- Pomožno ----------------

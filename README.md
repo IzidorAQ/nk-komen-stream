@@ -92,5 +92,10 @@ Vklopi z gumbom **Grafika: vklopi** spodaj desno. Grafika je v predogledu, preno
 - **Vir rezultata:** prazno = vodi ta telefon. Naslov spletnega overlaya (`https://….onrender.com`) = rezultat, uro in strelce vodi druga oseba v `/admin`, ta telefon jih bere vsako sekundo. Ob izpadu povezave ostane zadnje stanje, ura teče naprej.
 - Koda: `Match.kt` (logika, testi v `app/src/test`), `OverlayRenderer.kt` (izris), `OverlayFilter.kt` (en GL-filter za vso grafiko).
 
+## Preizkus internetne povezave
+**Nastavitve → Preveri internet in priporoči kakovost.** Približno 15 sekund meri hitrost nalaganja (ena povezava, kot pri prenosu; do 75 MB podatkov) in predlaga ločljivost ter sličice; *Uporabi priporočilo* ju izbere, potrdiš s *Shrani*. Med prenosom meritev ni mogoča.
+- Odloča **stabilna** hitrost (slabše sekunde, ne povprečje) s 30 % rezerve: 720p ≥ 6,0 · 1080p ≥ 11,9 · 1440p ≥ 21,0 · 4K ≥ 39,2 Mb/s. 60 fps predlaga le ob dvakratni rezervi, pri 4K nikoli (segrevanje). Pod 3 Mb/s prenos odsvetuje.
+- Meri do strežnika Cloudflare (`speed.cloudflare.com`), kamor gredo samo naključni podatki; pot do YouTuba je lahko nekoliko drugačna. Koda: `SpeedTest.kt`.
+
 ## Gradnja
 GitHub Actions zgradi APK ob vsakem pushu na `main` in na veje `claude/**`. Izdaja »zadnja« (za namestitev na telefon) se objavi samo iz `main`; za druge veje je APK v artefaktih zagona.
