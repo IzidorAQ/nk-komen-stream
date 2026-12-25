@@ -8,8 +8,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URL
 import java.util.concurrent.atomic.AtomicLong
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 import kotlin.concurrent.thread
 import kotlin.random.Random
 
@@ -18,8 +22,11 @@ import kotlin.random.Random
  * podatke na javni merilni strežnik Cloudflare (speed.cloudflare.com), ne na YouTube.
  */
 object SpeedTest {
-    private const val UP = "https://speed.cloudflare.com/__up"
-    private const val PING = "https://speed.cloudflare.com/__down?bytes=0"
+    private const val HOST = "speed.cloudflare.com"
+    private const val PORT = 443
+    private const val PING = "https://$HOST/__down?bytes=0"
+    /** Majhen medpomnilnik: velik bi počasno povezavo pokazal kot sunke in premore. */
+    private const val SEND_BUFFER = 256 * 1024
     private const val WARMUP_S = 3
     private const val MEASURE_S = 9
     /** Več za noben prenos ni potrebno; omejitev varuje prenos podatkov (največ ~75 MB). */
@@ -28,8 +35,8 @@ object SpeedTest {
 
     data class Result(val samples: List<Double>, val pingMs: Int?, val usedMb: Int) {
         val average: Double get() = samples.average()
-        /** Hitrost, ki jo povezava drži tudi v slabših trenutkih (povprečje 2. in 3. najslabše sekunde). */
-        val stable: Double get() = samples.sorted().let { if (it.size >= 3) (it[1] + it[2]) / 2 else it.first() }
+        /** Hitrost, ki jo povezava drži tudi v slabših trenutkih (najslabše 3 zaporedne sekunde). */
+        val stable: Double get() = samples.windowed(3).minOfOrNull { it.average() } ?: average
     }
 
     enum class Level { OK, WEAK, BAD }
@@ -103,7 +110,7 @@ object SpeedTest {
         val sent = AtomicLong()
         @Volatile var failed: IOException? = null
         @Volatile private var stopped = false
-        @Volatile private var conn: HttpURLConnection? = null
+        @Volatile private var socket: Socket? = null
 
         init { thread(isDaemon = true, name = "merjenje") { loop() } }
 
@@ -113,12 +120,10 @@ object SpeedTest {
             var errors = 0
             while (!stopped) {
                 try {
-                    val c = open(UP).also { conn = it }
-                    c.requestMethod = "POST"
-                    c.doOutput = true
-                    c.setRequestProperty("Content-Type", "application/octet-stream")
-                    c.setFixedLengthStreamingMode(REQUEST_BYTES)
-                    c.outputStream.use { out ->
+                    val status = connect().use { c ->
+                        val out = c.getOutputStream()
+                        out.write(("POST /__up HTTP/1.1\r\nHost: $HOST\r\nContent-Type: application/octet-stream\r\n" +
+                            "Content-Length: $REQUEST_BYTES\r\nConnection: close\r\n\r\n").toByteArray())
                         var left = REQUEST_BYTES
                         while (left > 0 && !stopped) {
                             val n = minOf(left, chunk.size)
@@ -129,16 +134,19 @@ object SpeedTest {
                             val ahead = (due - (System.nanoTime() - start)) / 1_000_000
                             if (ahead > 5) Thread.sleep(ahead)
                         }
+                        if (stopped) return
+                        out.flush()
+                        c.getInputStream().bufferedReader().readLine().orEmpty().split(' ').getOrNull(1)
                     }
-                    if (c.responseCode != 200) {
-                        failed = IOException("Merilni strežnik je meritev zavrnil (${c.responseCode}). Poskusi čez nekaj minut.")
+                    if (status != "200") {
+                        failed = IOException("Merilni strežnik je meritev zavrnil ($status). Poskusi čez nekaj minut.")
                         return
                     }
                     errors = 0
                 } catch (e: Exception) {
                     if (stopped) return
                     if (++errors >= 3) {
-                        failed = IOException(e.message ?: "Povezava z merilnim strežnikom ni uspela.", e)
+                        failed = IOException("Povezava z merilnim strežnikom ni uspela (${e.message}).", e)
                         return
                     }
                     Thread.sleep(300)
@@ -146,9 +154,22 @@ object SpeedTest {
             }
         }
 
+        private fun connect(): Socket {
+            val raw = Socket()
+            socket = raw
+            raw.sendBufferSize = SEND_BUFFER
+            raw.soTimeout = 10_000
+            raw.connect(InetSocketAddress(HOST, PORT), 5000)
+            val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(raw, HOST, PORT, true) as SSLSocket
+            // Brez tega goli SSLSocket ne preveri, ali potrdilo pripada strežniku
+            ssl.sslParameters = ssl.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+            ssl.startHandshake()
+            return ssl
+        }
+
         fun stop() {
             stopped = true
-            runCatching { conn?.disconnect() }
+            runCatching { socket?.close() }
         }
     }
 }

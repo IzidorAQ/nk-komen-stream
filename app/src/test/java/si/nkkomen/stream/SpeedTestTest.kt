@@ -18,7 +18,7 @@ class SpeedTestTest {
     }
 
     @Test fun stabilnaHitrostUpostevaPadce() {
-        val r = SpeedTest.Result(listOf(20.0, 20.0, 5.0, 20.0, 6.0, 20.0, 8.0, 20.0, 20.0), 30, 20)
-        assertEquals(7.0, r.stable, 0.001)
+        val r = SpeedTest.Result(listOf(20.0, 20.0, 5.0, 5.0, 8.0, 20.0, 20.0, 0.0, 20.0), 30, 20)
+        assertEquals(6.0, r.stable, 0.001)
     }
 }
