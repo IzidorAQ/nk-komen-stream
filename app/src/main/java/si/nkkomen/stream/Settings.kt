@@ -167,6 +167,22 @@ class Settings(context: Context) {
     var tplDvr: Boolean get() = p.getBoolean("tplDvr", true); set(v) = p.edit().putBoolean("tplDvr", v).apply()
     var tplKids: Boolean get() = p.getBoolean("tplKids", false); set(v) = p.edit().putBoolean("tplKids", v).apply()
 
+    // ---------------- Grafika na prenosu (faza 4) ----------------
+
+    var overlayOn: Boolean get() = p.getBoolean("ovlOn", false); set(v) = p.edit().putBoolean("ovlOn", v).apply()
+    /** Naslov spletnega overlaya ("" = rezultat vodi ta telefon). */
+    var overlayUrl: String get() = str("ovlUrl", ""); set(v) = putStr("ovlUrl", v)
+    var overlayLayers: List<Layer>
+        get() = runCatching { Layer.fromJson(str("ovlLayers", "")) }.getOrDefault(Layer.DEFAULT)
+        set(v) = putStr("ovlLayers", Layer.toJson(v))
+    var matchJson: String get() = str("match", ""); set(v) = putStr("match", v)
+    /** Dogodek, za katerega je tabla že pripravljena. */
+    var overlayEventId: String get() = str("ovlEvent", ""); set(v) = putStr("ovlEvent", v)
+    var teamColor: String get() = str("teamColor", "#3D9B3A"); set(v) = putStr("teamColor", v)
+    /** Dolžina polčasa za tekmovanje (mlajše selekcije igrajo krajše). */
+    fun compHalf(comp: String): Int = p.getInt("half_" + ck(comp), 45)
+    fun setCompHalf(comp: String, v: Int) = p.edit().putInt("half_" + ck(comp), v).apply()
+
     /** Pretok aplikacije na YouTubu (ustvarjen prek API). */
     var ytStreamId: String get() = str("ytStreamId", ""); set(v) = putStr("ytStreamId", v)
     var ytStreamKey: String get() = str("ytStreamKey", ""); set(v) = putStr("ytStreamKey", v)

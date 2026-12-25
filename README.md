@@ -16,7 +16,7 @@ Android aplikacija (Pixel 10 Pro XL) za prenos nogometnih tekem NK Komen v živo
 - [x] Faza 1b: nov upravljalnik zooma in diagnostika telefota (glej spodaj) – čaka na preizkus na telefonu
 - [x] Faza 2: lokalno snemanje kot rezerva, prikaz temperature/baterije, RTMPS (glej spodaj) – čaka na preizkus na telefonu
 - [x] Faza 3: YouTube dogodki prek API (ustvarjanje z vsemi nastavitvami, izbira dogodka za prenos, zaključek dogodka) – čaka na nastavitev Google Cloud in preizkus
-- [ ] Faza 4: urejevalnik overlayev + web overlay (repozitorij Overlay)
+- [x] Faza 4: grafika na prenosu (rezultat, ura, strelci, grb, slike, besedila), urejevalnik postavitve, povezava s spletnim overlayem (glej spodaj) – čaka na preizkus na telefonu
 - [ ] Faza 5: SRT oddajanje v OBS (več kamer)
 - [ ] Faza 6: samodejni zoom (zaznava žoge)
 
@@ -82,6 +82,15 @@ Domača stran in politika zasebnosti sta na spletni strani kluba (repozitorij `n
 3. **Audience → Publish app** → potrdi (»In production«). Preverjanja ni treba oddati.
 
 Dnevna omejitev API je 10.000 enot (ustvarjanje dogodka ≈ 150–200), kar zadošča za več dogodkov na dan.
+
+## Grafika na prenosu (faza 4)
+Vklopi z gumbom **Grafika: vklopi** spodaj desno. Grafika je v predogledu, prenosu in posnetku; gumbov na zaslonu gledalci ne vidijo. Videz table in pravila ure so enaka kot v repozitoriju Overlay.
+- **Med tekmo:** `+ EKIPA` = gol (minuta se vpiše sama), srednji gumb = naslednji korak (*Začni 1. polčas*, *Konec 1. polčasa* …), **↶** razveljavi zadnji ukaz. Rezultat in ura preživita zaprtje aplikacije.
+- **Več:** popravek in ustavitev ure, sodniški dodatek, goli (strelec, minuta, 11 m, avtogol, izbris), ekipi in barvi dresov, dolžina polčasa (zapomni si jo za tekmovanje), nova tekma, izklop.
+- **Ekipi iz dogodka:** ob izbiri YouTube dogodka se tabla sama pripravi iz naslova. Če se prejšnja tekma na tabli še igra, ostane, dokler ne izbereš *Nova tekma*.
+- **Uredi postavitev:** povleci element, ščip ali −/+ za velikost, *Skrij/Prikaži*, *+ Slika* (npr. sponzor, PNG s prosojnostjo), *+ Besedilo*, *Ponastavi*. Slike dodaj pred prenosom, ker galerija ustavi kamero. Postavitev se shrani na telefonu.
+- **Vir rezultata:** prazno = vodi ta telefon. Naslov spletnega overlaya (`https://….onrender.com`) = rezultat, uro in strelce vodi druga oseba v `/admin`, ta telefon jih bere vsako sekundo. Ob izpadu povezave ostane zadnje stanje, ura teče naprej.
+- Koda: `Match.kt` (logika, testi v `app/src/test`), `OverlayRenderer.kt` (izris), `OverlayFilter.kt` (en GL-filter za vso grafiko).
 
 ## Gradnja
 GitHub Actions zgradi APK ob vsakem pushu na `main` in na veje `claude/**`. Izdaja »zadnja« (za namestitev na telefon) se objavi samo iz `main`; za druge veje je APK v artefaktih zagona.

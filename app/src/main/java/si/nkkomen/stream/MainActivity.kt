@@ -35,6 +35,9 @@ import com.pedro.library.view.OpenGlView
 import java.util.Locale
 import android.media.MediaRecorder
 import com.pedro.encoder.TimestampMode
+import androidx.activity.addCallback
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
@@ -56,6 +59,12 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     private lateinit var health: Health
     private lateinit var ytAuth: YouTubeAuth
     private lateinit var btnEvents: Button
+    private lateinit var match: MatchSource
+    private lateinit var overlay: OverlayController
+    private lateinit var matchUi: MatchUi
+    private val pickOverlayImage = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) matchUi.addImage(uri)
+    }
     /** Kakovost posnetka, ki je dejansko pripravljena (lahko pade na kakovost prenosa). */
     private var preparedRecordQuality: Quality? = null
     private var lastThermal = 0
@@ -111,6 +120,21 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
             onChanged = { updateZoomLabel() },
         )
 
+        match = MatchSource(settings)
+        overlay = OverlayController(this, glView, settings, match)
+        matchUi = MatchUi(
+            this, settings, match, overlay,
+            applyOverlay = { if (camera.isOnPreview()) overlay.attach(settings.quality) },
+            isStreaming = { wantStream },
+            pickImage = {
+                pickOverlayImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+        )
+        onBackPressedDispatcher.addCallback(this) {
+            if (matchUi.isEditing) matchUi.closeEditor()
+            else { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true }
+        }
+
         setupZoomButtons()
         setupRocker()
         setupPinch()
@@ -132,6 +156,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     override fun onDestroy() {
         main.removeCallbacks(diagTick)
         main.removeCallbacks(healthTick)
+        overlay.release()
         super.onDestroy()
     }
 
@@ -193,6 +218,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         if (!hasPermissions() || camera.isOnPreview()) return
         if (prepareEncoders()) {
             camera.startPreview()
+            overlay.attach(settings.quality)
             main.postDelayed({ refreshZoomRange() }, 300)
             status("Predogled: ${settings.quality.label} @ ${settings.fps} fps")
         }
@@ -220,6 +246,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
         stopRecording()
         if (camera.isStreaming()) camera.stopStream()
         if (camera.isOnPreview()) camera.stopPreview()
+        overlay.detach()
         updateStreamButton()
     }
 
@@ -399,6 +426,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     private val healthTick = object : Runnable {
         override fun run() {
             updateHealth()
+            matchUi.refresh()
             main.postDelayed(this, 1000)
         }
     }
@@ -594,6 +622,16 @@ class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback
     override fun onResume() {
         super.onResume()
         updateEventButton()
+        if (match.syncEvent()) {
+            Toast.makeText(this, "Grafika še kaže prejšnjo tekmo. Za novo: Več → Nova tekma.", Toast.LENGTH_LONG).show()
+        }
+        match.startPolling(lifecycleScope)
+        matchUi.refresh()
+    }
+
+    override fun onStop() {
+        match.stopPolling()
+        super.onStop()
     }
 
     private fun updateStreamButton() {
